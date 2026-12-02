@@ -1,0 +1,5 @@
+[tool.pytest.ini_options]
+# `pytest` roda agente e conectores; evals rodam à parte com `pytest evals/`.
+testpaths = ["agente", "conectores"]
+pythonpath = ["."]
+addopts = "--import-mode=importlib -p no:cacheprovider"

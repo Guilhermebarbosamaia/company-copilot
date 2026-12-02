@@ -1,0 +1,71 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${DB_DATABASE}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  agente:
+    build:
+      context: .
+      dockerfile: agente/Dockerfile
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      AGENTE_TOKEN: ${AGENTE_TOKEN}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes:
+      - ./agente:/app/agente
+      - ./conectores:/app/conectores
+      - ./evals:/app/evals
+      - ./pyproject.toml:/app/pyproject.toml:ro
+    # Sem "ports": o agente só é acessível pela rede interna do compose.
+    expose:
+      - "8001"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  painel:
+    build: ./painel
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      APP_ENV: ${APP_ENV:-local}
+      APP_DEBUG: ${APP_DEBUG:-true}
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_DATABASE: ${DB_DATABASE}
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      SESSION_DRIVER: file
+      CACHE_STORE: file
+      QUEUE_CONNECTION: sync
+      AGENTE_URL: http://agente:8001
+      AGENTE_TOKEN: ${AGENTE_TOKEN}
+    volumes:
+      - ./painel:/app
+    ports:
+      - "${PAINEL_PORT:-8000}:8000"
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "-o", "/dev/null", "http://localhost:8000/"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    depends_on:
+      postgres:
+        condition: service_healthy
+      agente:
+        condition: service_healthy
+
+volumes:
+  pgdata:

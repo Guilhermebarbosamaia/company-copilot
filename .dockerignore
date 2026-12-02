@@ -1,0 +1,6 @@
+.git
+.env
+painel
+fixtures
+**/__pycache__
+**/.venv
