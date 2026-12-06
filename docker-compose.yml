@@ -25,6 +25,8 @@ services:
       - ./agente:/app/agente
       - ./conectores:/app/conectores
       - ./evals:/app/evals
+      - ./db:/app/db:ro
+      - ./tests/db:/app/tests/db:ro
       - ./pyproject.toml:/app/pyproject.toml:ro
     # Sem "ports": o agente só é acessível pela rede interna do compose.
     expose:
@@ -57,7 +59,8 @@ services:
     ports:
       - "${PAINEL_PORT:-8000}:8000"
     healthcheck:
-      test: ["CMD", "curl", "-fs", "-o", "/dev/null", "http://localhost:8000/"]
+      # /up é a rota de saúde do Laravel: não cria sessão a cada verificação.
+      test: ["CMD", "curl", "-fs", "-o", "/dev/null", "http://localhost:8000/up"]
       interval: 5s
       timeout: 3s
       retries: 20

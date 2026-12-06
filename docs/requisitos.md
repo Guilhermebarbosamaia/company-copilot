@@ -27,7 +27,7 @@ Agente de IA vendido como serviço (implantação + assinatura mensal). O dono d
 ## Requisitos não funcionais
 - **Rastreabilidade:** toda resposta mostra a fonte do dado.
 - **Desempenho:** consultas comuns respondem em poucos segundos.
-- **Isolamento:** dados isolados por tenant (`tenant_id` + Row Level Security).
+- **Isolamento:** uma instalação e um banco por cliente; o agente acessa o banco com papel só leitura.
 - **Custo:** custo por consulta monitorado.
 
 ## Ver também
