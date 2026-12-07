@@ -27,6 +27,7 @@ services:
       - ./evals:/app/evals
       - ./db:/app/db:ro
       - ./tests/db:/app/tests/db:ro
+      - ./fixtures:/app/fixtures:ro
       - ./pyproject.toml:/app/pyproject.toml:ro
     # Sem "ports": o agente só é acessível pela rede interna do compose.
     expose:

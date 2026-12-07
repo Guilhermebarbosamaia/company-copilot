@@ -1,0 +1,6 @@
+numero;data_hora;cliente;vendedor;canal;valor_total;desconto;status
+1001;01/12/2026 10:15;C001;V01;loja;89,80;0;concluida
+1002;02/12/2026;C002;V02;online;79,80;;concluída
+1003;31/12/2026;C003;V01;loja;119,90;10,00;pendente
+1004;32/12/2026;C001;V01;loja;10,00;;concluida
+1005;03/12/2026;C999;V01;loja;10,00;;concluida

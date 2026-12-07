@@ -4,10 +4,10 @@ Agente de IA vendido como serviço: o dono da empresa e a equipe perguntam sobre
 
 ## Estrutura
 - `painel/` — Laravel + Livewire: login, chat, dashboard, gráficos (Chart.js)
-- `agente/` — Python + FastAPI: Claude API, ferramentas, text-to-SQL só leitura
+- `agente/` — Python + FastAPI: Claude API, ferramentas (`agente/ferramentas/`, registradas em `registro.py`), text-to-SQL só leitura; conexão sempre por `agente/banco.py`
 - `conectores/` — Python + pandas: importam fontes do cliente (planilha primeiro) para o modelo padrão
 - `db/` — migrations SQL das tabelas de negócio (produtos, vendas, itens_venda, estoque, clientes, vendedores) e `db/migrar.py`. Tabelas do painel são do Laravel.
-- `fixtures/` — planilhas e dados de teste (nunca dados reais de clientes)
+- `fixtures/` — planilhas e dados de teste (nunca dados reais de clientes); `fixtures/planilha_exemplo/` tem erros de propósito, descritos no LEIAME.md
 
 ## Como rodar e testar
 - Primeira vez: `cp .env.example .env`
@@ -17,6 +17,7 @@ Agente de IA vendido como serviço: o dono da empresa e a equipe perguntam sobre
 - Agente e conectores: `docker compose exec -e ANTHROPIC_API_KEY= agente pytest`
 - Evals do agente: `docker compose exec -e ANTHROPIC_API_KEY= agente pytest evals/`
 - Migrations de negócio: `make migrar` (ou, fora do Docker, `DATABASE_URL=... python db/migrar.py`)
+- Importar planilhas: `python -m conectores.planilha <pasta-ou-arquivo> [--mapeamento clientes/<nome>/mapeamento.json]` (com DATABASE_URL); demo: `make importar-exemplo`
 - Banco: `make verify` já roda; fora do Docker, `DATABASE_URL=... pytest tests/db` (usuário que cria bancos e papéis; usa bancos temporários)
 - Hooks e estrutura (no host): `pytest tests/hooks tests/estrutura`
 

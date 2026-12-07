@@ -1,22 +1,14 @@
-"""Fixtures dos testes do banco de negócio.
-
-Precisa de um Postgres em DATABASE_URL cujo usuário possa criar bancos e papéis
-(o usuário do docker compose serve). Cada teste usa um banco novo e temporário.
-"""
-
-import os
-import uuid
+"""Fixtures dos testes do banco de negócio. Cada teste usa um banco novo e temporário."""
 
 import psycopg
 import pytest
-from psycopg.conninfo import make_conninfo
 
-from db.migrar import migrar
+from db.testes import banco_temporario, url_admin as _url_admin
 
 
 @pytest.fixture(scope="session")
 def url_admin() -> str:
-    url = os.environ.get("DATABASE_URL")
+    url = _url_admin()
     if not url:
         pytest.fail("Defina DATABASE_URL apontando para um Postgres (ver CLAUDE.md).")
     return url
@@ -24,29 +16,19 @@ def url_admin() -> str:
 
 @pytest.fixture
 def banco_vazio(url_admin):
-    """URL de um banco novo e vazio, apagado ao fim do teste."""
-    nome = f"copilot_teste_{uuid.uuid4().hex[:10]}"
-    with psycopg.connect(url_admin, autocommit=True) as conn:
-        conn.execute(f'CREATE DATABASE "{nome}"')
-    try:
-        yield make_conninfo(url_admin, dbname=nome)
-    finally:
-        with psycopg.connect(url_admin, autocommit=True) as conn:
-            conn.execute(f'DROP DATABASE IF EXISTS "{nome}" WITH (FORCE)')
+    """URL de um banco novo e vazio (sem migrations)."""
+    with banco_temporario(url_admin, migrado=False) as url:
+        yield url
 
 
 @pytest.fixture
-def banco(banco_vazio):
+def banco(url_admin):
     """Banco temporário com todas as migrations aplicadas."""
-    migrar(banco_vazio)
-    return banco_vazio
+    with banco_temporario(url_admin) as url:
+        yield url
 
 
 @pytest.fixture
 def conn(banco):
     with psycopg.connect(banco) as c:
         yield c
-
-
-def com_papel(conn, papel: str) -> None:
-    conn.execute(f"SET ROLE {papel}")

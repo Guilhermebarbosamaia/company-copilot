@@ -35,10 +35,14 @@ Fonte do cliente (planilha CSV/Excel, ...)
 
 ### `agente/` — Python + FastAPI
 - Único componente que chama a Claude API.
-- **Ferramentas prontas** (function calling) para as perguntas comuns, ex.:
-  - `top_produtos(periodo)`
-  - `faturamento(periodo, comparar_com)`
-  - `estoque_baixo()`
+- **Ferramentas prontas** (function calling) em `agente/ferramentas/`, registradas em `registro.py` (função + schema no formato `tools` da API do Claude):
+  - `top_produtos(inicio, fim, limite, por, incluir_pendentes)`: ranking por quantidade ou faturamento;
+  - `faturamento(inicio, fim, comparar, incluir_pendentes)`: total, vendas, ticket médio, dia a dia e comparação com o período anterior de mesmo tamanho;
+  - `estoque_baixo(limite)`: produtos ativos com quantidade ≤ mínimo, zerados primeiro;
+  - `vendas_canceladas(inicio, fim, agrupar_por, limite)`: lista, valor perdido, taxa de cancelamento, motivo (de `extras`) e ranking por cliente/vendedor/canal/produto.
+- Canceladas nunca entram em faturamento e rankings; pendentes só com `incluir_pendentes`. Períodos são inclusivos, no fuso do cliente.
+- Toda ferramenta devolve o mesmo formato (`Resultado`): `dados`, `resumo`, `fonte` (tabelas, período, filtros), `grafico` (spec) e `avisos` (ex.: período sem vendas).
+- Conexão em `agente/banco.py`: papel `copilot_agente`, transação só leitura, `statement_timeout` de 5 s.
 - **Text-to-SQL como fallback**, com:
   - papel de banco `copilot_agente` (só SELECT, transação só leitura);
   - `LIMIT` e timeout obrigatórios.
@@ -48,7 +52,14 @@ Fonte do cliente (planilha CSV/Excel, ...)
 ### `conectores/` — Python + pandas
 - Leem a fonte do cliente e convertem para o modelo padrão.
 - São os únicos que escrevem dados, e só nas tabelas do modelo padrão.
-- MVP: conector de planilha (CSV/Excel).
+- MVP: conector de planilha (`conectores/planilha/`), CSV e `.xlsx`:
+  - um arquivo por tipo de dado (`produtos.xlsx`, `vendas.csv`...), importados em ordem de dependência;
+  - mapeamento configurável de nomes de arquivo e colunas (JSON, em `clientes/<nome>/`); colunas não mapeadas vão para `extras`;
+  - relações por código (cliente, vendedor, venda, produto) convertidas em ids;
+  - upsert pela chave natural: reimportar atualiza em vez de duplicar; célula vazia não apaga valor existente;
+  - linha inválida é rejeitada sem derrubar o resto; o relatório lista inseridas, atualizadas e rejeitadas (linha e motivo);
+  - formato brasileiro: `49,90`, `1.234,56`, `dd/mm/aaaa`; datas no fuso do cliente (padrão America/Sao_Paulo);
+  - grava com o papel `copilot_conector` (nunca apaga).
 
 ### Banco — Postgres
 - Um banco por cliente (sem `tenant_id`).

@@ -13,7 +13,7 @@ Núcleo do MVP. **Um banco por cliente** (sem `tenant_id`). Toda tabela tem uma 
 | `clientes` | `codigo`, `nome`, `cidade` |
 | `vendedores` | `codigo`, `nome` |
 
-Todas também têm `id` e `extras`. Códigos são únicos (`produtos.codigo`, `clientes.codigo`, `vendedores.codigo`, `vendas.numero`) e as relações são chaves estrangeiras.
+Todas também têm `id` e `extras`. Códigos são únicos (`produtos.codigo`, `clientes.codigo`, `vendedores.codigo`, `vendas.numero`), um produto aparece uma vez por venda (`itens_venda`: venda + produto) e as relações são chaves estrangeiras.
 
 ## Obrigatórios × opcionais
 - **Obrigatórios:** código, nome, data, quantidade, valor.
