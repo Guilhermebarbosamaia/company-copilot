@@ -68,16 +68,37 @@ Fonte do cliente (planilha CSV/Excel, ...)
 - Papéis: `copilot_agente` (só SELECT) e `copilot_conector` (SELECT, INSERT, UPDATE; sem DELETE nem DDL).
 - Modelo do núcleo Detalhes em [modelo-dados.md](modelo-dados.md).
 
+## Loop do agente (`agente/chat.py`)
+1. Monta o prompt de sistema (`agente/prompt.py`): base do núcleo + data de hoje no fuso do cliente + complemento do cliente (`AGENTE_PROMPT_CLIENTE`, arquivo em `clientes/<nome>/`).
+2. Chama a API do Claude (`AGENTE_MODELO`) com as ferramentas do registro.
+3. Executa as ferramentas pedidas na conexão só leitura e devolve o resultado (ou o erro) ao Claude; repete até a resposta final ou `AGENTE_MAX_PASSOS`.
+4. Devolve texto + gráfico (da última ferramenta com gráfico) + fontes + avisos + uso de tokens. O uso é registrado no log `agente.uso`.
+
+Se o modelo parar no limite de tokens (`AGENTE_MAX_TOKENS`, padrão 8000; o raciocínio também consome), nenhuma chamada de ferramenta incompleta é executada e o texto parcial só sai com o aviso de que foi interrompido. Se o modelo recusar o pedido, o agente devolve uma recusa educada. Os dois casos aparecem em `avisos`.
+
+Toda chamada ao Claude usa cache de prompt (`ephemeral`, 5 min, renovado a cada uso) com dois pontos: o fim do prompt de sistema, comum a todas as perguntas do dia, e o fim da requisição (automático), que reaproveita o histórico entre os passos do loop. No uso, `tokens_entrada` é só a entrada fora do cache; `tokens_cache_escrita` (cobrado ~1,25x) e `tokens_cache_leitura` (~0,05–0,1x) vêm à parte. Nada que mude a cada pergunta (hora, usuário) pode entrar no prompt de sistema, ou o cache deixa de funcionar.
+- `consultar_sql` é a reserva para perguntas sem ferramenta pronta: só um SELECT/WITH, sem comandos proibidos, com LIMIT; cada uso vai para o log `agente.consulta_livre` (candidatas a virar ferramenta).
+
+## Telemetria
+- OpenTelemetry com atributos OpenInference (span `chat` → `claude` e `ferramenta.<nome>`), compatível com o Arize Phoenix.
+- `OTEL_EXPORTER`: `none` (padrão), `console` ou `otlp` + `OTEL_EXPORTER_OTLP_ENDPOINT` (Phoenix: `http://phoenix:6006/v1/traces`).
+
+## Evals (`evals/`)
+- `dataset.json`: perguntas + o que se espera (ferramenta, argumentos, trechos da resposta, critério para o juiz). Formato portável para virar dataset do Phoenix.
+- `avaliadores.py`: checagens exatas + juiz (outro chamado ao Claude, `EVALS_MODELO_JUIZ`).
+- `make evals` roda contra a API real num banco temporário com `fixtures/semente_agente.sql`; meta ≥ 90%. Resultados em `evals/resultados/` (fora do git).
+
 ## Contrato painel → agente
 - HTTP interno, autenticado por token. O agente **não fica exposto na internet**.
 - `POST /chat`
 
 ```json
 // requisição
-{ "usuario": "...", "pergunta": "...", "historico": [...] }
+{ "usuario": "...", "pergunta": "...", "historico": [{"papel": "usuario|assistente", "texto": "..."}] }
 
 // resposta
-{ "texto": "...", "grafico": { ... }, "fonte": "..." }   // grafico é opcional
+{ "texto": "...", "grafico": { ... } | null, "fonte": [ ... ], "avisos": [ ... ], "ferramentas": [ ... ], "uso": { ... } }
+// Header: Authorization: Bearer <AGENTE_TOKEN>. Erros: 401 token, 503 sem configuração, 502 falha da API, 422 pedido inválido.
 ```
 
 ## Gráficos

@@ -4,7 +4,7 @@ COMPOSE ?= docker compose
 -include .env
 DB_URL_DOCKER = postgresql://$(DB_USERNAME):$(DB_PASSWORD)@postgres:5432/$(DB_DATABASE)
 
-.PHONY: up migrar importar-exemplo verify
+.PHONY: up migrar importar-exemplo evals verify
 
 up:
 	$(COMPOSE) up -d --build --wait
@@ -19,6 +19,11 @@ migrar: up
 importar-exemplo: up
 	$(COMPOSE) exec -T -e DATABASE_URL=$(DB_URL_DOCKER) agente python -m conectores.planilha fixtures/planilha_exemplo
 
+# Evals: chamam a API do Claude DE VERDADE (custo). Usam ANTHROPIC_API_KEY do .env e um banco temporário.
+# Exemplos: make evals | make evals ARGS="--modelo claude-sonnet-5-5" | make evals ARGS="--casos data_ontem,sem_vendas"
+evals: up
+	$(COMPOSE) exec -T -e DATABASE_URL=$(DB_URL_DOCKER) agente python -m evals.rodar $(ARGS)
+
 # Para no primeiro conjunto de testes que falhar (código de saída != 0).
 # Os testes Python rodam com ANTHROPIC_API_KEY vazia: usam mock da Claude API.
 # tests/db e os testes dos conectores criam e apagam bancos temporários; não tocam no banco de trabalho.
@@ -27,5 +32,5 @@ verify: up
 	$(COMPOSE) exec -T painel php artisan test
 	$(COMPOSE) exec -T -e ANTHROPIC_API_KEY= -e DATABASE_URL=$(DB_URL_DOCKER) agente pytest
 	$(COMPOSE) exec -T -e ANTHROPIC_API_KEY= -e DATABASE_URL=$(DB_URL_DOCKER) agente pytest tests/db
-	$(COMPOSE) exec -T -e ANTHROPIC_API_KEY= agente pytest evals/
+	$(COMPOSE) exec -T -e ANTHROPIC_API_KEY= -e DATABASE_URL=$(DB_URL_DOCKER) agente pytest evals/
 	ANTHROPIC_API_KEY= python3 -m pytest tests/hooks tests/estrutura

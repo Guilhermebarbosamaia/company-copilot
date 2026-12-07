@@ -166,7 +166,7 @@ def test_conexao_do_agente_nao_escreve(agente, comando):
 
 def test_definicoes_no_formato_da_api_do_claude():
     defs = {d["name"]: d for d in definicoes()}
-    assert set(defs) == {"top_produtos", "faturamento", "estoque_baixo", "vendas_canceladas"}
+    assert set(defs) == {"top_produtos", "faturamento", "estoque_baixo", "vendas_canceladas", "consultar_sql"}
     for d in defs.values():
         assert d["description"] and d["input_schema"]["type"] == "object"
     assert defs["vendas_canceladas"]["input_schema"]["required"] == ["inicio", "fim"]

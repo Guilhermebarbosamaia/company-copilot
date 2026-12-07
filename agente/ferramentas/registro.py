@@ -1,6 +1,7 @@
 """Registro das ferramentas: função + descrição no formato de tools da API do Claude.
 
-definicoes() vai no parâmetro `tools` da chamada à API (tarefa 5).
+definicoes() vai no parâmetro `tools` da chamada à API (agente/chat.py).
+O registro é aberto: a configuração do cliente (tarefa 4) pode registrar ferramentas próprias.
 executar() roda a ferramenta que o Claude escolheu com os argumentos que ele mandou.
 """
 
@@ -9,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from agente.ferramentas import vendas
+from agente.ferramentas import sql_livre, vendas
 from agente.ferramentas.base import Resultado
 
 DATA = {"type": "string", "format": "date", "description": "Data no formato AAAA-MM-DD."}
@@ -86,7 +87,26 @@ FERRAMENTAS: dict[str, Ferramenta] = {
         },
         ("inicio", "fim"),
     ),
+    "consultar_sql": Ferramenta(
+        sql_livre.consultar_sql,
+        "RESERVA: executa um único SELECT nas tabelas do modelo quando nenhuma outra ferramenta responde "
+        "(ex.: melhor cliente, vendas por cidade). Só leitura, resultado limitado. Considere só vendas com "
+        "status 'concluida' para faturamento. Prefira sempre as ferramentas prontas.",
+        {
+            "consulta": {"type": "string", "description": "Um único SELECT (ou WITH ... SELECT), sem ponto e vírgula."},
+            "motivo": {"type": "string", "description": "Em poucas palavras, que pergunta esta consulta responde."},
+            "limite": {"type": "integer", "minimum": 1, "maximum": 1000, "description": "Máximo de linhas. Padrão 200."},
+        },
+        ("consulta", "motivo"),
+    ),
 }
+
+
+def registrar(nome: str, ferramenta: Ferramenta) -> None:
+    """Encaixe para ferramentas específicas de um cliente (clientes/<nome>/)."""
+    if nome in FERRAMENTAS:
+        raise ValueError(f"já existe uma ferramenta chamada {nome!r}")
+    FERRAMENTAS[nome] = ferramenta
 
 
 def definicoes() -> list[dict]:
