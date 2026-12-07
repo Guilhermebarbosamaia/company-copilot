@@ -1,0 +1,108 @@
+"""Registro das ferramentas: função + descrição no formato de tools da API do Claude.
+
+definicoes() vai no parâmetro `tools` da chamada à API (tarefa 5).
+executar() roda a ferramenta que o Claude escolheu com os argumentos que ele mandou.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from agente.ferramentas import vendas
+from agente.ferramentas.base import Resultado
+
+DATA = {"type": "string", "format": "date", "description": "Data no formato AAAA-MM-DD."}
+PENDENTES = {
+    "type": "boolean",
+    "description": "Somar também vendas pendentes. Padrão: falso (só concluídas).",
+}
+
+
+@dataclass(frozen=True)
+class Ferramenta:
+    funcao: Callable[..., Resultado]
+    descricao: str
+    parametros: dict
+    obrigatorios: tuple[str, ...] = ()
+
+    def definicao(self, nome: str) -> dict:
+        return {
+            "name": nome,
+            "description": self.descricao,
+            "input_schema": {
+                "type": "object",
+                "properties": self.parametros,
+                "required": list(self.obrigatorios),
+                "additionalProperties": False,
+            },
+        }
+
+
+FERRAMENTAS: dict[str, Ferramenta] = {
+    "top_produtos": Ferramenta(
+        vendas.top_produtos,
+        "Ranking dos produtos mais vendidos num período, por quantidade ou por faturamento. "
+        "Use para 'o que mais vendeu', 'produtos campeões', 'top 10 do mês'. Ignora vendas canceladas.",
+        {
+            "inicio": {**DATA, "description": "Primeiro dia do período (AAAA-MM-DD)."},
+            "fim": {**DATA, "description": "Último dia do período, inclusive (AAAA-MM-DD)."},
+            "limite": {"type": "integer", "minimum": 1, "maximum": 100, "description": "Quantos produtos. Padrão 10."},
+            "por": {"type": "string", "enum": ["quantidade", "faturamento"], "description": "Critério. Padrão quantidade."},
+            "incluir_pendentes": PENDENTES,
+        },
+        ("inicio", "fim"),
+    ),
+    "faturamento": Ferramenta(
+        vendas.faturamento,
+        "Faturamento total, número de vendas e ticket médio de um período, dia a dia, comparado ao "
+        "período anterior de mesmo tamanho. Use para 'quanto vendi', 'faturamento da semana vs. semana passada'. "
+        "Ignora vendas canceladas.",
+        {
+            "inicio": {**DATA, "description": "Primeiro dia do período (AAAA-MM-DD)."},
+            "fim": {**DATA, "description": "Último dia do período, inclusive (AAAA-MM-DD)."},
+            "comparar": {"type": "boolean", "description": "Comparar com o período anterior. Padrão verdadeiro."},
+            "incluir_pendentes": PENDENTES,
+        },
+        ("inicio", "fim"),
+    ),
+    "estoque_baixo": Ferramenta(
+        vendas.estoque_baixo,
+        "Produtos ativos com estoque atual igual ou abaixo do estoque mínimo, zerados primeiro. "
+        "Use para 'o que está acabando', 'o que preciso repor'.",
+        {"limite": {"type": "integer", "minimum": 1, "maximum": 500, "description": "Máximo de produtos. Padrão 50."}},
+    ),
+    "vendas_canceladas": Ferramenta(
+        vendas.vendas_canceladas,
+        "Vendas canceladas num período: lista, quantidade, valor perdido, taxa de cancelamento e motivo "
+        "(quando o cliente registra). Pode agrupar por cliente, vendedor, canal ou produto para ver quem "
+        "mais cancela. Use para perguntas sobre cancelamentos.",
+        {
+            "inicio": {**DATA, "description": "Primeiro dia do período (AAAA-MM-DD)."},
+            "fim": {**DATA, "description": "Último dia do período, inclusive (AAAA-MM-DD)."},
+            "agrupar_por": {"type": "string", "enum": ["cliente", "vendedor", "canal", "produto"],
+                            "description": "Agrupamento opcional para ranking de cancelamentos."},
+            "limite": {"type": "integer", "minimum": 1, "maximum": 500, "description": "Máximo de linhas. Padrão 50."},
+        },
+        ("inicio", "fim"),
+    ),
+}
+
+
+def definicoes() -> list[dict]:
+    return [f.definicao(nome) for nome, f in FERRAMENTAS.items()]
+
+
+def executar(conn, nome: str, argumentos: dict | None = None) -> Resultado:
+    """Executa uma ferramenta pelo nome. Argumentos desconhecidos são recusados."""
+    if nome not in FERRAMENTAS:
+        raise ValueError(f"ferramenta desconhecida: {nome!r}")
+    ferramenta = FERRAMENTAS[nome]
+    argumentos = dict(argumentos or {})
+    desconhecidos = set(argumentos) - set(ferramenta.parametros)
+    if desconhecidos:
+        raise ValueError(f"{nome}: argumentos desconhecidos: {', '.join(sorted(desconhecidos))}")
+    faltando = [p for p in ferramenta.obrigatorios if p not in argumentos]
+    if faltando:
+        raise ValueError(f"{nome}: faltam argumentos: {', '.join(faltando)}")
+    return ferramenta.funcao(conn, **argumentos)
