@@ -27,8 +27,11 @@ Fonte do cliente (planilha CSV/Excel, ...)
 ## Componentes
 
 ### `painel/` — Laravel + Livewire
-- Login, usuários e permissões.
-- Chat embutido e dashboard fixo.
+- Login, usuários e permissões (RF07). Sem cadastro público: o primeiro dono é criado com `php artisan painel:usuario`, e o dono cadastra os demais em `/usuarios`.
+  - Papéis (`App\Enums\Papel`, coluna `users.papel`): `dono` vê tudo e gerencia usuários (gate `gerenciar-usuarios`); `equipe` usa chat e dashboard. O painel sempre mantém pelo menos um dono.
+  - Login com limite de 5 tentativas por e-mail + IP.
+- Chat (`App\Livewire\Chat`): envia pergunta + histórico (só perguntas e respostas, até 40) ao agente por `App\Servicos\ClienteAgente`; mostra texto (markdown, sem HTML), fontes e avisos; erros do agente viram mensagem amigável. A conversa vive no componente ("Nova conversa" limpa).
+- Dashboard fixo.
 - Renderiza gráficos com Chart.js (a partir da spec do agente).
 - Agenda a sincronização dos conectores.
 - **Não chama a Claude API**; fala só com o agente.

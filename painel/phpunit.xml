@@ -32,5 +32,16 @@
         <env name="PULSE_ENABLED" value="false" force="true"/>
         <env name="TELESCOPE_ENABLED" value="false" force="true"/>
         <env name="NIGHTWATCH_ENABLED" value="false" force="true"/>
+        <!-- O docker compose passa DB_*, CACHE_STORE etc. como variáveis do container: elas ficam em $_SERVER,
+             que o Laravel lê antes de $_ENV. Sem estas linhas os testes rodariam no Postgres de trabalho. -->
+        <server name="APP_ENV" value="testing" force="true"/>
+        <server name="DB_CONNECTION" value="sqlite" force="true"/>
+        <server name="DB_DATABASE" value=":memory:" force="true"/>
+        <server name="DB_URL" value="" force="true"/>
+        <server name="CACHE_STORE" value="array" force="true"/>
+        <server name="SESSION_DRIVER" value="array" force="true"/>
+        <server name="QUEUE_CONNECTION" value="sync" force="true"/>
+        <server name="AGENTE_URL" value="http://agente:8001" force="true"/>
+        <server name="AGENTE_TOKEN" value="token-de-teste" force="true"/>
     </php>
 </phpunit>

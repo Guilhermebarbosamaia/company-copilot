@@ -35,4 +35,11 @@ return [
         ],
     ],
 
+    // Agente de IA (rede interna). Só ele chama a API do Claude; o painel fala com ele por POST /chat.
+    'agente' => [
+        'url' => env('AGENTE_URL', 'http://agente:8001'),
+        'token' => env('AGENTE_TOKEN'),
+        'timeout' => (int) env('AGENTE_TIMEOUT', 120),
+    ],
+
 ];
