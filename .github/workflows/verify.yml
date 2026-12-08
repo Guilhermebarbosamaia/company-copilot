@@ -1,0 +1,51 @@
+# Roda o mesmo `make verify` da máquina local: painel, agente, conectores, banco, evals (sem API), hooks e estrutura.
+# Não usa segredos: nenhum teste depende de ANTHROPIC_API_KEY nem chama a API do Claude.
+name: verify
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      # Hooks e estrutura rodam no host.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install "pytest>=8,<10"
+
+      - name: Criar .env de CI (valores de exemplo, sem chave da API)
+        run: |
+          cp .env.example .env
+          # Containers escrevem no código montado (vendor/, storage/): usam o usuário do runner.
+          sed -i "s/^UID=.*/UID=$(id -u)/; s/^GID=.*/GID=$(id -g)/" .env
+          sed -i "s/^ANTHROPIC_API_KEY=.*/ANTHROPIC_API_KEY=/" .env
+
+      # vendor/ não está no git; o entrypoint do painel instala na primeira subida.
+      # Fazer isso antes evita que o health check do painel estoure durante o composer install.
+      - name: Dependências do painel
+        run: docker compose run --rm --no-deps painel true
+
+      - run: make verify
+
+      - name: Logs dos containers
+        if: failure()
+        run: docker compose logs --no-color --tail=200
+
+      - name: Derrubar containers
+        if: always()
+        run: docker compose down -v
