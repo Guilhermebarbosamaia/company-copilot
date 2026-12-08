@@ -21,10 +21,23 @@ services:
     environment:
       AGENTE_TOKEN: ${AGENTE_TOKEN}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # O agente lê o banco com o papel só leitura (login ativado por `make migrar`).
+      AGENTE_DATABASE_URL: postgresql://copilot_agente:${AGENTE_DB_PASSWORD:-}@postgres:5432/${DB_DATABASE}
+      AGENTE_MODELO: ${AGENTE_MODELO:-claude-haiku-5-5}
+      AGENTE_MAX_TOKENS: ${AGENTE_MAX_TOKENS:-8000}
+      AGENTE_MAX_PASSOS: ${AGENTE_MAX_PASSOS:-6}
+      AGENTE_PROMPT_CLIENTE: ${AGENTE_PROMPT_CLIENTE:-}
+      EVALS_MODELO_JUIZ: ${EVALS_MODELO_JUIZ:-}
+      FUSO_CLIENTE: ${FUSO_CLIENTE:-America/Sao_Paulo}
+      OTEL_EXPORTER: ${OTEL_EXPORTER:-none}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://phoenix:6006/v1/traces}
     volumes:
       - ./agente:/app/agente
       - ./conectores:/app/conectores
       - ./evals:/app/evals
+      - ./db:/app/db:ro
+      - ./tests/db:/app/tests/db:ro
+      - ./fixtures:/app/fixtures:ro
       - ./pyproject.toml:/app/pyproject.toml:ro
     # Sem "ports": o agente só é acessível pela rede interna do compose.
     expose:
@@ -57,7 +70,8 @@ services:
     ports:
       - "${PAINEL_PORT:-8000}:8000"
     healthcheck:
-      test: ["CMD", "curl", "-fs", "-o", "/dev/null", "http://localhost:8000/"]
+      # /up é a rota de saúde do Laravel: não cria sessão a cada verificação.
+      test: ["CMD", "curl", "-fs", "-o", "/dev/null", "http://localhost:8000/up"]
       interval: 5s
       timeout: 3s
       retries: 20

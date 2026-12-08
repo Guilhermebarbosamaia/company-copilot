@@ -1,0 +1,208 @@
+"""Critérios de pronto da tarefa 3: ferramentas do agente."""
+
+import json
+from decimal import Decimal
+
+import psycopg
+import pytest
+
+from agente.banco import conectar_leitura
+from agente.ferramentas import definicoes, executar
+from agente.ferramentas.base import Periodo
+from agente.ferramentas.vendas import estoque_baixo, faturamento, top_produtos, vendas_canceladas
+
+DEZ = ("2026-12-01", "2026-12-31")
+FEV_VAZIO = ("2027-02-01", "2027-02-28")
+
+
+def codigos(resultado):
+    return [d["codigo"] for d in resultado.dados]
+
+
+# Toda resposta tem fonte e gráfico ------------------------------------------------------
+
+@pytest.mark.parametrize(
+    "nome, args",
+    [
+        ("top_produtos", {"inicio": DEZ[0], "fim": DEZ[1]}),
+        ("faturamento", {"inicio": DEZ[0], "fim": DEZ[1]}),
+        ("estoque_baixo", {}),
+        ("vendas_canceladas", {"inicio": DEZ[0], "fim": DEZ[1]}),
+    ],
+)
+def test_toda_resposta_traz_fonte_grafico_e_vira_json(agente, nome, args):
+    resultado = executar(agente, nome, args)
+    assert resultado.fonte["tabelas"] and resultado.fonte["periodo"] and resultado.fonte["filtros"]
+    assert resultado.grafico["tipo"] in ("barras", "linha")
+    assert resultado.grafico["dados"]
+    json.dumps(resultado.para_json())  # serializável para mandar ao Claude e ao painel
+
+
+# top_produtos -------------------------------------------------------------------------
+
+def test_top_produtos_por_quantidade(agente):
+    r = top_produtos(agente, *DEZ)
+    assert codigos(r) == ["P1", "P2", "P3"]  # P1: 2 + 1; empate P2/P3 resolvido pelo código
+    assert r.dados[0]["quantidade"] == Decimal("3")
+    assert r.dados[0]["posicao"] == 1
+
+
+def test_top_produtos_por_faturamento(agente):
+    r = top_produtos(agente, *DEZ, por="faturamento")
+    assert codigos(r) == ["P3", "P1", "P2"]
+    assert [d["faturamento"] for d in r.dados] == [Decimal("150"), Decimal("130"), Decimal("20")]
+
+
+def test_top_produtos_ignora_canceladas_e_pendentes_por_padrao(agente):
+    # P1 também está nas canceladas 1003 e 1005 e P2 na pendente 1004
+    r = top_produtos(agente, *DEZ)
+    assert r.dados[0]["quantidade"] == Decimal("3")
+    com_pendentes = top_produtos(agente, *DEZ, incluir_pendentes=True)
+    assert codigos(com_pendentes)[0] == "P2"  # 1 + 4 da pendente
+
+
+def test_top_produtos_respeita_limite_e_bordas_do_periodo(agente):
+    assert codigos(top_produtos(agente, *DEZ, limite=1)) == ["P1"]
+    # venda de 31/12 23:59 entra; a de 01/01 00:00 não
+    r = top_produtos(agente, "2026-12-31", "2026-12-31")
+    assert codigos(r) == ["P1"]
+
+
+# faturamento --------------------------------------------------------------------------
+
+def test_faturamento_e_comparacao_com_periodo_anterior(agente):
+    r = faturamento(agente, *DEZ)
+    assert r.resumo["faturamento"] == Decimal("300")
+    assert r.resumo["vendas"] == 3
+    assert r.resumo["ticket_medio"] == Decimal("100.00")
+    # período anterior de 31 dias: 31/10 a 30/11 (só a venda 0901, de 200)
+    assert r.resumo["periodo_anterior"] == "31/10/2026 a 30/11/2026"
+    assert r.resumo["faturamento_anterior"] == Decimal("200")
+    assert r.resumo["variacao_percentual"] == Decimal("50.0")
+
+
+def test_faturamento_dia_a_dia(agente):
+    r = faturamento(agente, *DEZ, comparar=False)
+    assert len(r.dados) == 31
+    por_dia = {str(d["dia"]): d["faturamento"] for d in r.dados}
+    assert por_dia["2026-12-02"] == Decimal("150")  # a cancelada do mesmo dia não soma
+    assert por_dia["2026-12-31"] == Decimal("50")
+    assert por_dia["2026-12-04"] == 0
+    assert "periodo_anterior" not in r.resumo
+
+
+def test_faturamento_com_pendentes(agente):
+    assert faturamento(agente, *DEZ, incluir_pendentes=True).resumo["faturamento"] == Decimal("380")
+
+
+def test_periodo_sem_vendas_avisa_em_vez_de_zero_enganoso(agente):
+    r = faturamento(agente, *FEV_VAZIO)
+    assert r.resumo["vendas"] == 0
+    assert r.resumo["variacao_percentual"] is None
+    assert any("Nenhuma venda" in a for a in r.avisos)
+    assert any("não dá para calcular a variação" in a for a in r.avisos)
+    assert r.grafico is None
+
+    t = top_produtos(agente, *FEV_VAZIO)
+    assert t.dados == [] and any("Nenhuma venda" in a for a in t.avisos)
+
+
+# estoque_baixo -----------------------------------------------------------------------
+
+def test_estoque_baixo(agente):
+    r = estoque_baixo(agente)
+    # zerado primeiro; depois maior falta; P6 (5 de 5) entra; P3 ok; P4 inativo; P5 sem mínimo
+    assert codigos(r) == ["P1", "P2", "P6"]
+    assert r.resumo == {"produtos_abaixo_do_minimo": 3, "zerados": 1}
+    assert any("1 produto(s) ativo(s) sem estoque mínimo" in a for a in r.avisos)
+    assert r.grafico["series"] == ["quantidade_atual", "estoque_minimo"]
+
+
+# vendas_canceladas -------------------------------------------------------------------
+
+def test_vendas_canceladas_lista_e_totais(agente):
+    r = vendas_canceladas(agente, *DEZ)
+    assert [d["numero"] for d in r.dados] == ["1005", "1003"]  # mais recente primeiro
+    assert r.resumo["canceladas"] == 2
+    assert r.resumo["valor_cancelado"] == Decimal("100")
+    assert r.resumo["vendas_no_periodo"] == 6
+    assert r.resumo["taxa_cancelamento_percentual"] == Decimal("33.3")
+    assert r.grafico["tipo"] == "linha"
+
+
+def test_vendas_canceladas_traz_motivo_de_extras(agente):
+    motivos = {d["numero"]: d["motivo"] for d in vendas_canceladas(agente, *DEZ).dados}
+    assert motivos == {"1003": "desistência", "1005": None}
+
+
+@pytest.mark.parametrize(
+    "agrupar_por, esperado",
+    [
+        ("vendedor", [("Bruno", 1, Decimal("60")), ("Ana", 1, Decimal("40"))]),
+        ("cliente", [("Mercado", 2, Decimal("100"))]),
+        ("canal", [("loja", 2, Decimal("100"))]),
+        ("produto", [("Camiseta", 2, Decimal("100"))]),
+    ],
+)
+def test_vendas_canceladas_agrupadas(agente, agrupar_por, esperado):
+    r = vendas_canceladas(agente, *DEZ, agrupar_por=agrupar_por)
+    assert [(g["grupo"], g["canceladas"], g["valor_cancelado"]) for g in r.resumo["grupos"]] == esperado
+    assert r.grafico["tipo"] == "barras" and r.grafico["eixos"]["x"] == agrupar_por
+
+
+def test_periodo_sem_cancelamentos_avisa(agente):
+    r = vendas_canceladas(agente, *FEV_VAZIO)
+    assert r.dados == [] and r.resumo["canceladas"] == 0
+    assert any("Nenhuma venda cancelada" in a for a in r.avisos)
+
+
+# Segurança e contrato com o Claude -----------------------------------------------------
+
+@pytest.mark.parametrize("comando", ["DELETE FROM vendas", "INSERT INTO clientes (codigo, nome) VALUES ('X', 'X')"])
+def test_conexao_do_agente_nao_escreve(agente, comando):
+    with pytest.raises((psycopg.errors.InsufficientPrivilege, psycopg.errors.ReadOnlySqlTransaction)):
+        agente.execute(comando)
+
+
+def test_definicoes_no_formato_da_api_do_claude():
+    defs = {d["name"]: d for d in definicoes()}
+    assert set(defs) == {"top_produtos", "faturamento", "estoque_baixo", "vendas_canceladas", "consultar_sql"}
+    for d in defs.values():
+        assert d["description"] and d["input_schema"]["type"] == "object"
+    assert defs["vendas_canceladas"]["input_schema"]["required"] == ["inicio", "fim"]
+
+
+def test_executar_valida_argumentos(agente):
+    with pytest.raises(ValueError, match="desconhecida"):
+        executar(agente, "apagar_tudo", {})
+    with pytest.raises(ValueError, match="argumentos desconhecidos"):
+        executar(agente, "estoque_baixo", {"sql": "DROP"})
+    with pytest.raises(ValueError, match="faltam argumentos"):
+        executar(agente, "faturamento", {"inicio": "2026-12-01"})
+    with pytest.raises(ValueError, match="agrupar_por"):
+        executar(agente, "vendas_canceladas", {"inicio": DEZ[0], "fim": DEZ[1], "agrupar_por": "cor"})
+
+
+def test_periodo():
+    p = Periodo.de("2026-12-01", "31/12/2026")
+    assert p.dias == 31 and p.anterior() == Periodo.de("2026-10-31", "2026-11-30")
+    with pytest.raises(ValueError):
+        Periodo.de("2026-12-31", "2026-12-01")
+
+
+# Integração com o conector --------------------------------------------------------------
+
+def test_ferramentas_com_planilhas_de_exemplo(banco):
+    from pathlib import Path
+
+    from conectores.planilha import importar
+
+    exemplo = Path(__file__).resolve().parents[2] / "fixtures" / "planilha_exemplo"
+    with psycopg.connect(banco) as conn:
+        conn.execute("SET ROLE copilot_conector")
+        importar(conn, exemplo)
+    with conectar_leitura(banco) as conn:
+        top = top_produtos(conn, *DEZ)
+        # 1003 é pendente: fica de fora. P002: 1 (venda 1001) + 2 (venda 1002)
+        assert [(d["codigo"], d["quantidade"]) for d in top.dados] == [("P002", Decimal("3")), ("P001", Decimal("1"))]
+        assert [d["codigo"] for d in estoque_baixo(conn).dados] == ["P003", "P002"]
