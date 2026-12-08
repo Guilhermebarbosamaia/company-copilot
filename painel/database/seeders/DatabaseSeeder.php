@@ -17,7 +17,8 @@ class DatabaseSeeder extends Seeder
     {
         // User::factory(10)->create();
 
-        User::factory()->create([
+        // Só para desenvolvimento local (senha "password", da UserFactory). Em cliente, use php artisan painel:usuario.
+        User::factory()->dono()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);

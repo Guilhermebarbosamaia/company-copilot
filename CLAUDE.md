@@ -12,8 +12,9 @@ Agente de IA vendido como serviço: o dono da empresa e a equipe perguntam sobre
 ## Como rodar e testar
 - Primeira vez: `cp .env.example .env`
 - Subir tudo: `docker compose up -d` (painel em http://localhost:8000; o agente só é acessível pela rede interna, em `http://agente:8001`)
+- Primeiro acesso ao painel: `docker compose exec painel php artisan painel:usuario <email> --nome="..." --papel=dono` (pede a senha). Papéis: `dono` (tudo + cadastra usuários) e `equipe` (chat e dashboard)
 - Verificar tudo: `make verify` — sobe os containers e roda os três abaixo dentro deles; falha se qualquer um falhar
-- Painel: `docker compose exec painel php artisan test`
+- Painel: `docker compose exec painel php artisan test` (SQLite em memória, forçado em `phpunit.xml` via `<server>`; o `TestCase` aborta se o banco não for esse)
 - Agente e conectores: `docker compose exec -e ANTHROPIC_API_KEY= agente pytest`
 - Testes das evals (sem API, entram no verify): `docker compose exec -e ANTHROPIC_API_KEY= agente pytest evals/`
 - Evals de verdade (chamam a API do Claude, têm custo; rodar só quando pedido): `make evals` — meta ≥ 90%. Dataset em `evals/dataset.json`, dados em `fixtures/semente_agente.sql`
