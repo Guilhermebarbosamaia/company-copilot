@@ -30,7 +30,7 @@ def rodar(script, ferramenta, entrada, projeto, cwd=None, env_extra=None):
     dados = {"tool_name": ferramenta, "tool_input": entrada, "cwd": str(cwd or projeto)}
     r = subprocess.run(
         [sys.executable, str(HOOKS / script)],
-        input=json.dumps(dados), capture_output=True, text=True, env=env, timeout=30,
+        input=json.dumps(dados), capture_output=True, text=True, encoding="utf-8", env=env, timeout=30,
     )
     return r.returncode, r.stderr
 
@@ -267,7 +267,7 @@ def decisao(script, ferramenta, entrada, projeto, extra=None):
     env = {k: v for k, v in os.environ.items() if k != "ANTHROPIC_API_KEY"}
     env["CLAUDE_PROJECT_DIR"] = str(projeto)
     r = subprocess.run([sys.executable, str(HOOKS / script)], input=json.dumps(dados),
-                       capture_output=True, text=True, env=env, timeout=30)
+                       capture_output=True, text=True, encoding="utf-8", env=env, timeout=30)
     saida = json.loads(r.stdout)["hookSpecificOutput"]["permissionDecision"] if r.stdout.strip() else None
     return r.returncode, saida
 
