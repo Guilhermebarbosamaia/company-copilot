@@ -11,6 +11,10 @@ import subprocess
 import sys
 from pathlib import Path, PurePosixPath
 
+# Claude Code lê a saída dos hooks em UTF-8; no Windows o padrão seria cp1252 (acentos quebrados).
+for _fluxo in (sys.stdout, sys.stderr):
+    _fluxo.reconfigure(encoding="utf-8")
+
 SEPARADORES = {";", "&&", "||", "|", "&", "(", ")", "|&", ";;"}
 EMBRULHOS = {"sudo", "time", "nohup", "command", "exec", "nice"}
 
