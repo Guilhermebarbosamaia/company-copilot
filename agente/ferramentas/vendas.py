@@ -32,40 +32,52 @@ def _filtro_status(incluir_pendentes: bool) -> str:
 
 def top_produtos(
     conn, inicio: date | str, fim: date | str, limite: int = 10, por: str = "quantidade",
-    incluir_pendentes: bool = False,
+    incluir_pendentes: bool = False, ordem: str = "maiores",
 ) -> Resultado:
     if por not in ("quantidade", "faturamento"):
         raise ValueError("por deve ser 'quantidade' ou 'faturamento'")
+    if ordem not in ("maiores", "menores"):
+        raise ValueError("ordem deve ser 'maiores' ou 'menores'")
     limite = max(1, min(int(limite), 100))
     periodo = Periodo.de(inicio, fim)
-    ordem = "quantidade" if por == "quantidade" else "faturamento"
-    consulta = sql.SQL(
-        f"""SELECT p.codigo, p.nome, SUM(i.quantidade) AS quantidade, SUM({VALOR_ITEM}) AS faturamento,
-                  COUNT(DISTINCT v.id) AS vendas
-           FROM itens_venda i
-           JOIN vendas v ON v.id = i.venda_id
-           JOIN produtos p ON p.id = i.produto_id
-           WHERE v.status = ANY(%s) AND v.data_hora >= %s AND v.data_hora < %s
-           GROUP BY p.codigo, p.nome
-           ORDER BY {{ordem}} DESC, p.codigo
-           LIMIT %s"""
-    ).format(ordem=sql.Identifier(ordem))
+    vendidos = f"""SELECT i.produto_id, SUM(i.quantidade) AS quantidade, SUM({VALOR_ITEM}) AS faturamento,
+                          COUNT(DISTINCT v.id) AS vendas
+                   FROM itens_venda i JOIN vendas v ON v.id = i.venda_id
+                   WHERE v.status = ANY(%s) AND v.data_hora >= %s AND v.data_hora < %s
+                   GROUP BY i.produto_id"""
+    if ordem == "maiores":
+        # só produtos que venderam no período (ativos ou não)
+        modelo = f"""SELECT p.codigo, p.nome, s.quantidade, s.faturamento, s.vendas
+                     FROM ({vendidos}) s JOIN produtos p ON p.id = s.produto_id
+                     ORDER BY {{criterio}} DESC, p.codigo LIMIT %s"""
+    else:
+        # todos os produtos ativos, inclusive os que não venderam nada no período
+        modelo = f"""SELECT p.codigo, p.nome, COALESCE(s.quantidade, 0) AS quantidade,
+                            COALESCE(s.faturamento, 0) AS faturamento, COALESCE(s.vendas, 0) AS vendas
+                     FROM produtos p LEFT JOIN ({vendidos}) s ON s.produto_id = p.id
+                     WHERE p.ativo
+                     ORDER BY {{criterio}} ASC, p.codigo LIMIT %s"""
+    consulta = sql.SQL(modelo).format(criterio=sql.Identifier(por))
     dados = _linhas(conn, consulta, (list(status_considerados(incluir_pendentes)), *periodo.limites, limite))
     for posicao, linha in enumerate(dados, 1):
         linha["posicao"] = posicao
 
-    avisos = [] if dados else [f"Nenhuma venda no período {periodo.texto()}."]
+    avisos = [] if any(d["vendas"] for d in dados) else [f"Nenhuma venda no período {periodo.texto()}."]
+    sem_venda = [d["nome"] for d in dados if not d["vendas"]]
+    if sem_venda and ordem == "menores":
+        avisos.append(f"Produtos ativos sem nenhuma venda no período: {', '.join(sem_venda)}.")
     return Resultado(
         ferramenta="top_produtos",
         dados=dados,
-        resumo={"periodo": periodo.texto(), "ordenado_por": por, "produtos": len(dados)},
+        resumo={"periodo": periodo.texto(), "ordenado_por": por, "ordem": ordem, "produtos": len(dados)},
         fonte={
             "tabelas": ["itens_venda", "vendas", "produtos"],
             "periodo": periodo.texto(),
             "filtros": _filtro_status(incluir_pendentes),
             "calculo": "faturamento do item = quantidade × preço unitário − desconto + acréscimo",
         },
-        grafico=grafico("barras", "produto", por, [(d["nome"], d[por]) for d in dados]) if dados else None,
+        grafico=grafico("barras", "produto", por, [(d["nome"], d[por]) for d in dados])
+        if any(d["vendas"] for d in dados) else None,
         avisos=avisos,
     )
 
