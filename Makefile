@@ -1,31 +1,36 @@
 COMPOSE ?= docker compose
+# No Windows o Python do host costuma se chamar "python"; no Linux/CI, "python3".
+ifeq ($(OS),Windows_NT)
+PYTHON ?= python
+else
+PYTHON ?= python3
+endif
 
 # Lê DB_DATABASE, DB_USERNAME e DB_PASSWORD do .env para montar a URL do banco.
 -include .env
-DB_URL_DOCKER = postgresql://$(DB_USERNAME):$(DB_PASSWORD)@postgres:5432/$(DB_DATABASE)
-# Exportadas para o shell: os comandos usam $DB_URL_DOCKER e -e NOME (sem valor), então o make
-# mostra o comando sem imprimir as senhas.
-export DB_URL_DOCKER AGENTE_DB_PASSWORD CONECTOR_DB_PASSWORD
+# Exportadas para o ambiente dos comandos: as receitas usam -e NOME (sem valor), e o docker compose
+# copia o valor do ambiente. Assim o make mostra o comando sem imprimir as senhas, e funciona tanto
+# com sh (Linux/CI) quanto com cmd.exe (make no Windows), porque nenhum shell precisa expandir $VAR.
+export DATABASE_URL = postgresql://$(DB_USERNAME):$(DB_PASSWORD)@postgres:5432/$(DB_DATABASE)
+export AGENTE_DB_PASSWORD CONECTOR_DB_PASSWORD
 
-.PHONY: up migrar importar-exemplo evals verify
+.PHONY: up migrar importar-exemplo evals verify testes-host
 
 up:
 	$(COMPOSE) up -d --build --wait
 
 # Aplica as migrations de negócio pendentes (db/migrations/*.sql).
 migrar: up
-	$(COMPOSE) exec -T -e DATABASE_URL="$$DB_URL_DOCKER" \
-		-e AGENTE_DB_PASSWORD -e CONECTOR_DB_PASSWORD \
-		agente python db/migrar.py
+	$(COMPOSE) exec -T -e DATABASE_URL -e AGENTE_DB_PASSWORD -e CONECTOR_DB_PASSWORD agente python db/migrar.py
 
 # Importa as planilhas fictícias de fixtures/planilha_exemplo (rode make migrar antes).
 importar-exemplo: up
-	$(COMPOSE) exec -T -e DATABASE_URL="$$DB_URL_DOCKER" agente python -m conectores.planilha fixtures/planilha_exemplo
+	$(COMPOSE) exec -T -e DATABASE_URL agente python -m conectores.planilha fixtures/planilha_exemplo
 
 # Evals: chamam a API do Claude DE VERDADE (custo). Usam ANTHROPIC_API_KEY do .env e um banco temporário.
 # Exemplos: make evals | make evals ARGS="--modelo claude-sonnet-5-5" | make evals ARGS="--casos data_ontem,sem_vendas"
 evals: up
-	$(COMPOSE) exec -T -e DATABASE_URL="$$DB_URL_DOCKER" agente python -m evals.rodar $(ARGS)
+	$(COMPOSE) exec -T -e DATABASE_URL agente python -m evals.rodar $(ARGS)
 
 # Para no primeiro conjunto de testes que falhar (código de saída != 0).
 # Os testes Python rodam com ANTHROPIC_API_KEY vazia: usam mock da Claude API.
@@ -33,7 +38,13 @@ evals: up
 # Hooks e regras de estrutura rodam no host (leem arquivos do repositório inteiro).
 verify: up
 	$(COMPOSE) exec -T painel php artisan test
-	$(COMPOSE) exec -T -e ANTHROPIC_API_KEY= -e DATABASE_URL="$$DB_URL_DOCKER" agente pytest
-	$(COMPOSE) exec -T -e ANTHROPIC_API_KEY= -e DATABASE_URL="$$DB_URL_DOCKER" agente pytest tests/db
-	$(COMPOSE) exec -T -e ANTHROPIC_API_KEY= -e DATABASE_URL="$$DB_URL_DOCKER" agente pytest evals/
-	ANTHROPIC_API_KEY= python3 -m pytest tests/hooks tests/estrutura
+	$(COMPOSE) exec -T -e ANTHROPIC_API_KEY= -e DATABASE_URL agente pytest
+	$(COMPOSE) exec -T -e ANTHROPIC_API_KEY= -e DATABASE_URL agente pytest tests/db
+	$(COMPOSE) exec -T -e ANTHROPIC_API_KEY= -e DATABASE_URL agente pytest evals/
+	$(MAKE) --no-print-directory testes-host
+
+# Esvazia ANTHROPIC_API_KEY só para esta receita (sem a sintaxe NOME= cmd, que o cmd.exe não entende).
+# Fica num alvo sem pré-requisitos para não afetar o docker compose up.
+testes-host: export ANTHROPIC_API_KEY :=
+testes-host:
+	$(PYTHON) -m pytest tests/hooks tests/estrutura
