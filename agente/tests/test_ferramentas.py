@@ -68,6 +68,31 @@ def test_top_produtos_respeita_limite_e_bordas_do_periodo(agente):
     assert codigos(r) == ["P1"]
 
 
+def test_top_produtos_menores_inclui_ativos_sem_venda(agente):
+    r = top_produtos(agente, *DEZ, ordem="menores")
+    # P5 (Cinto) e P6 (Bermuda) não venderam; P4 (Meia) é inativa e fica de fora
+    assert codigos(r) == ["P5", "P6", "P2", "P3", "P1"]
+    assert [d["quantidade"] for d in r.dados] == [0, 0, 1, 1, 3]
+    assert any("Cinto, Bermuda" in a for a in r.avisos)
+    assert r.resumo["ordem"] == "menores" and r.grafico["tipo"] == "barras"
+
+
+def test_top_produtos_menores_por_faturamento_e_limite(agente):
+    r = top_produtos(agente, *DEZ, ordem="menores", por="faturamento", limite=3)
+    assert codigos(r) == ["P5", "P6", "P2"]
+
+
+def test_top_produtos_menores_sem_vendas_no_periodo(agente):
+    r = top_produtos(agente, *FEV_VAZIO, ordem="menores")
+    assert all(d["vendas"] == 0 for d in r.dados)
+    assert r.grafico is None and any("Nenhuma venda" in a for a in r.avisos)
+
+
+def test_top_produtos_ordem_invalida(agente):
+    with pytest.raises(ValueError, match="ordem"):
+        top_produtos(agente, *DEZ, ordem="piores")
+
+
 # faturamento --------------------------------------------------------------------------
 
 def test_faturamento_e_comparacao_com_periodo_anterior(agente):

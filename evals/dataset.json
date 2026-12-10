@@ -104,7 +104,9 @@
      "criterio": "Mostra Ana com R$ 150,00 e Bruno com R$ 150,00 em vendas concluídas, sem inventar valores."},
 
     {"id": "menos_vendido", "pergunta": "Qual produto vendeu menos em dezembro?", "hoje": "2027-01-05",
-     "criterio": "Diz que Cinto e Bermuda não tiveram nenhuma venda em dezembro; ou, se considerar só os produtos vendidos, que Boné e Calça empataram com 1 unidade. Não aponta a Camiseta como a que menos vendeu."},
+     "espera_ferramenta": "top_produtos", "espera_argumentos": {"inicio": "2026-12-01", "fim": "2026-12-31", "ordem": "menores"},
+     "resposta_contem": ["Cinto", "Bermuda"],
+     "criterio": "Diz que Cinto e Bermuda não tiveram nenhuma venda em dezembro. Pode citar Boné e Calça (1 unidade cada) entre os que menos venderam. Não aponta a Camiseta como a que menos vendeu."},
     {"id": "ranking_comparado", "pergunta": "O produto campeão de vendas mudou de novembro para dezembro?", "hoje": "2027-01-05",
      "espera_ferramenta": "top_produtos", "resposta_contem": ["Boné", "Camiseta"],
      "criterio": "Diz que em novembro o campeão foi o Boné (10 unidades) e em dezembro a Camiseta (3 unidades)."},
