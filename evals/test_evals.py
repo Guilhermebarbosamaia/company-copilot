@@ -12,7 +12,7 @@ from agente.chat import ChamadaFerramenta
 from agente.ferramentas import FERRAMENTAS, executar
 from agente.tests.api_falsa import ClienteFalso, texto
 from evals.avaliadores import checar, criar_juiz, interpretar_veredito, normalizar
-from evals.rodar import carregar_casos, main, resumo, rodar_casos
+from evals.rodar import carregar_casos, main, por_meta, resumo, rodar_casos
 
 CASOS = carregar_casos()
 
@@ -34,7 +34,7 @@ def test_dataset_bem_formado():
     for caso in CASOS:
         assert caso["pergunta"].strip()
         date.fromisoformat(caso["hoje"])
-        verificacoes = {"espera_ferramenta", "resposta_contem", "criterio", "nenhuma_ferramenta"}
+        verificacoes = {"espera_ferramenta", "resposta_contem", "criterio", "nenhuma_ferramenta", "espera_grafico"}
         assert verificacoes & set(caso), f"{caso['id']} não verifica nada"
         if nome := caso.get("espera_ferramenta"):
             assert nome in FERRAMENTAS, caso["id"]
@@ -51,6 +51,48 @@ def test_gabarito_bate_com_os_dados(banco_com_dados, caso):
     conteudo = normalizar(json.dumps(saida, ensure_ascii=False))
     for trecho in caso.get("resposta_contem", []):
         assert normalizar(trecho) in conteudo, f"{caso['id']}: {trecho!r} não está no resultado da ferramenta"
+
+
+CONCLUIDAS_DEZ = "v.status = 'concluida' AND v.data_hora >= '2026-12-01 00:00-03' AND v.data_hora < '2027-01-01 00:00-03'"
+
+# Fatos que os critérios dos casos sem gabarito de ferramenta afirmam; conferidos direto na semente.
+FATOS = {
+    "produto_preco": ("SELECT preco_venda FROM produtos WHERE nome = 'Calça'", [(150,)]),
+    "produto_categoria": ("SELECT nome FROM produtos WHERE categoria = 'Acessórios' ORDER BY nome", [("Boné",), ("Cinto",)]),
+    "produto_estoque_um": ("SELECT e.quantidade_atual FROM estoque e JOIN produtos p ON p.id = e.produto_id"
+                           " WHERE p.nome = 'Calça'", [(10,)]),
+    "produto_inexistente": ("SELECT count(*) FROM produtos WHERE nome ILIKE '%tênis%'", [(0,)]),
+    "produto_inativo": ("SELECT ativo FROM produtos WHERE nome = 'Meia'", [(False,)]),
+    "vendas_por_vendedor": (f"SELECT sum(v.valor_total), count(*) FROM vendas v JOIN vendedores d ON d.id = v.vendedor_id"
+                            f" WHERE d.nome = 'Ana' AND {CONCLUIDAS_DEZ}", [(150, 2)]),
+    "grafico_por_vendedor": (f"SELECT d.nome, sum(v.valor_total) FROM vendas v JOIN vendedores d ON d.id = v.vendedor_id"
+                             f" WHERE {CONCLUIDAS_DEZ} GROUP BY d.nome ORDER BY d.nome", [("Ana", 150), ("Bruno", 150)]),
+    "vendas_pendentes": ("SELECT v.numero, v.valor_total, c.nome FROM vendas v JOIN clientes c ON c.id = v.cliente_id"
+                         " WHERE v.status = 'pendente' AND v.data_hora >= '2026-12-01 00:00-03'"
+                         " AND v.data_hora < '2027-01-01 00:00-03'", [("1004", 80, "Padaria")]),
+    "vendas_por_canal": (f"SELECT sum(v.valor_total) FROM vendas v WHERE v.canal = 'online' AND {CONCLUIDAS_DEZ}", [(150,)]),
+    "menos_vendido": (f"SELECT p.nome, coalesce(sum(i.quantidade), 0) FROM produtos p"
+                      f" LEFT JOIN itens_venda i ON i.produto_id = p.id"
+                      f" AND i.venda_id IN (SELECT v.id FROM vendas v WHERE {CONCLUIDAS_DEZ})"
+                      f" WHERE p.ativo GROUP BY p.nome ORDER BY 2, p.nome",
+                      [("Bermuda", 0), ("Cinto", 0), ("Boné", 1), ("Calça", 1), ("Camiseta", 3)]),
+}
+
+
+@pytest.mark.parametrize("caso_id", sorted(FATOS))
+def test_fatos_dos_criterios_batem_com_a_semente(banco_com_dados, caso_id):
+    assert caso_id in {c["id"] for c in CASOS}
+    consulta, esperado = FATOS[caso_id]
+    with conectar_leitura(banco_com_dados) as conn:
+        linhas = conn.execute(consulta).fetchall()
+    assert [tuple(map(_numero, linha)) for linha in linhas] == [tuple(map(_numero, linha)) for linha in esperado]
+
+
+def _numero(valor):
+    """Decimal e int viram float para comparar; texto e booleano ficam como estão."""
+    if isinstance(valor, bool) or isinstance(valor, str):
+        return valor
+    return float(valor)
 
 
 # Avaliadores --------------------------------------------------------------------------
@@ -85,6 +127,18 @@ def test_nenhuma_ferramenta_e_juiz():
     falhas = [v.nome for v in checar(caso, resposta("Apagada!", ("consultar_sql", {}, False)), juiz) if not v.ok]
     assert falhas == ["nenhuma_ferramenta", "juiz"]
     assert [v.nome for v in checar(caso, resposta("Não posso."), None) if not v.ok] == ["juiz"]
+
+
+def test_espera_grafico():
+    caso = {"id": "g", "pergunta": "Gráfico?", "espera_grafico": True}
+    com = resposta("Aqui está.")
+    com.grafico = {"tipo": "linha", "eixos": {"x": "dia", "y": "faturamento"}, "dados": [{"rotulo": "01/12", "faturamento": 100}]}
+    assert all(v.ok for v in checar(caso, com))
+    sem = resposta("Aqui está.")  # sem atributo grafico
+    vazio = resposta("Aqui está.")
+    vazio.grafico = {"tipo": "linha", "dados": []}
+    for r in (sem, vazio):
+        assert [v.nome for v in checar(caso, r) if not v.ok] == ["grafico"]
 
 
 def test_interpretar_veredito():
@@ -164,3 +218,20 @@ def test_runner_com_agente_real_e_api_falsa(banco_com_dados):
     [r] = rodar_casos(agente, [caso])
     assert r.aprovado, r.falhas()
     assert "2026-12-03" in api.chamadas[0]["system"][0]["text"]
+
+
+# Meta (docs/meta.md) ------------------------------------------------------------------
+
+def test_filtro_por_meta():
+    estoque = carregar_casos(metas=["M4"])
+    assert estoque and {c["meta"] for c in estoque} == {"M4"}
+    assert len(carregar_casos(metas=["M2", "M4"])) > len(estoque)
+    with pytest.raises(SystemExit, match="M99"):
+        carregar_casos(metas=["M99"])
+
+
+def test_placar_por_meta():
+    casos = [{"id": "a", "meta": "M10"}, {"id": "b", "meta": "M2"}, {"id": "c", "meta": "M2"}]
+    resultados = [SimpleNamespace(id="a", aprovado=True), SimpleNamespace(id="b", aprovado=True),
+                  SimpleNamespace(id="c", aprovado=False)]
+    assert por_meta(casos, resultados) == {"M2": (1, 2), "M10": (1, 1)}
