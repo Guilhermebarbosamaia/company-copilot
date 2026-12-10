@@ -1,7 +1,100 @@
+# ---------------------------------------------------------------
+# Segredos e configuração local (nunca vão para o git)
+# ---------------------------------------------------------------
 .env
+.env.*
+!.env.example
+*.env
+docker-compose.override.yml
+docker-compose.override.yaml
+secrets/
+.secrets/
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+*.jks
+id_rsa*
+id_ed25519*
+credentials*.json
+service-account*.json
+auth.json
+.npmrc.local
+.netrc
+
+# Claude Code: configurações e notas pessoais
+.claude/settings.local.json
+CLAUDE.local.md
+
+# ---------------------------------------------------------------
+# Dados de clientes: planilhas, dumps e exportações
+# Só os dados fictícios de fixtures/ entram no git.
+# ---------------------------------------------------------------
+*.csv
+*.tsv
+*.xlsx
+*.xlsm
+*.xls
+*.ods
+!fixtures/**/*.csv
+!fixtures/**/*.tsv
+!fixtures/**/*.xlsx
+!fixtures/**/*.xlsm
+!fixtures/**/*.xls
+!fixtures/**/*.ods
+*.dump
+*.backup
+*.bak
+*.sql.gz
+*.sql.zip
+dumps/
+backups/
+exports/
+clientes/*/dados/
+
+# Bancos locais
+*.sqlite
+*.sqlite3
+*.db
+pgdata/
+
+# Resultados das evals (podem conter respostas e dados)
+evals/resultados/
+
+# ---------------------------------------------------------------
+# Dependências e builds
+# ---------------------------------------------------------------
 vendor/
 node_modules/
 __pycache__/
+*.py[cod]
 .venv/
+venv/
+*.egg-info/
+build/
+dist/
+
+# Caches e relatórios de teste
 .pytest_cache/
-evals/resultados/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.phpunit.result.cache
+.phpunit.cache/
+
+# Logs
+*.log
+
+# ---------------------------------------------------------------
+# Editores e sistema operacional
+# ---------------------------------------------------------------
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
