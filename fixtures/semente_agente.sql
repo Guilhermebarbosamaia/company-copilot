@@ -1,7 +1,12 @@
 -- Dados conhecidos para testes e evals do agente (dezembro/2026). Ver evals/dataset.json.
-INSERT INTO produtos (codigo, nome, ativo) VALUES
-  ('P1', 'Camiseta', true), ('P2', 'Boné', true), ('P3', 'Calça', true),
-  ('P4', 'Meia', false), ('P5', 'Cinto', true), ('P6', 'Bermuda', true);
+-- custo fica vazio de propósito: o agente deve dizer que não dá para calcular lucro.
+INSERT INTO produtos (codigo, nome, categoria, unidade, preco_venda, ativo) VALUES
+  ('P1', 'Camiseta', 'Vestuário',  'UN',  50.00, true),
+  ('P2', 'Boné',     'Acessórios', 'UN',  25.00, true),
+  ('P3', 'Calça',    'Vestuário',  'UN', 150.00, true),
+  ('P4', 'Meia',     'Vestuário',  'PAR', 15.00, false),
+  ('P5', 'Cinto',    'Acessórios', 'UN',  40.00, true),
+  ('P6', 'Bermuda',  'Vestuário',  'UN',  90.00, true);
 INSERT INTO clientes (codigo, nome) VALUES ('C1', 'Mercado'), ('C2', 'Padaria');
 INSERT INTO vendedores (codigo, nome) VALUES ('V1', 'Ana'), ('V2', 'Bruno');
 

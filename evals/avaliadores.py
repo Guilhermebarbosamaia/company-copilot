@@ -75,6 +75,11 @@ def checar(caso: dict, resposta, juiz=None) -> list[Verificacao]:
         usadas = [f.nome for f in resposta.ferramentas]
         verificacoes.append(Verificacao("nenhuma_ferramenta", not usadas, f"não devia usar ferramentas, usou {usadas}"))
 
+    if caso.get("espera_grafico"):
+        spec = getattr(resposta, "grafico", None)
+        ok = bool(spec and spec.get("tipo") and spec.get("dados"))
+        verificacoes.append(Verificacao("grafico", ok, f"esperava spec de gráfico com tipo e dados, recebeu {spec!r:.200}"))
+
     if trechos := caso.get("resposta_contem"):
         texto = normalizar(resposta.texto)
         faltando = [t for t in trechos if normalizar(t) not in texto]
