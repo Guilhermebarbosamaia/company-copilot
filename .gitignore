@@ -26,6 +26,8 @@ auth.json
 # Claude Code: configurações e notas pessoais
 .claude/settings.local.json
 CLAUDE.local.md
+# Marca do último make verify que passou (lida pelo hook exigir_verify.py)
+.verify-ok
 
 # ---------------------------------------------------------------
 # Dados de clientes: planilhas, dumps e exportações

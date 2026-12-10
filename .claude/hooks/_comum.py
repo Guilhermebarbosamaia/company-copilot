@@ -149,3 +149,13 @@ def ler_dotenv(caminho: Path) -> dict[str, str]:
         nome, valor = linha.split("=", 1)
         valores[nome.strip().removeprefix("export ").strip()] = valor.strip().strip("'\"")
     return valores
+
+
+def pedir_confirmacao(motivo: str) -> None:
+    """Não bloqueia: faz o Claude Code perguntar ao usuário antes de seguir."""
+    print(json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "ask",
+        "permissionDecisionReason": f"Hook do projeto: {motivo}",
+    }}, ensure_ascii=False))
+    sys.exit(0)
