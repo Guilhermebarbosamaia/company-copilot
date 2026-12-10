@@ -11,6 +11,10 @@ import subprocess
 import sys
 from pathlib import Path, PurePosixPath
 
+# Claude Code lê a saída dos hooks em UTF-8; no Windows o padrão seria cp1252 (acentos quebrados).
+for _fluxo in (sys.stdout, sys.stderr):
+    _fluxo.reconfigure(encoding="utf-8")
+
 SEPARADORES = {";", "&&", "||", "|", "&", "(", ")", "|&", ";;"}
 EMBRULHOS = {"sudo", "time", "nohup", "command", "exec", "nice"}
 
@@ -149,3 +153,13 @@ def ler_dotenv(caminho: Path) -> dict[str, str]:
         nome, valor = linha.split("=", 1)
         valores[nome.strip().removeprefix("export ").strip()] = valor.strip().strip("'\"")
     return valores
+
+
+def pedir_confirmacao(motivo: str) -> None:
+    """Não bloqueia: faz o Claude Code perguntar ao usuário antes de seguir."""
+    print(json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "ask",
+        "permissionDecisionReason": f"Hook do projeto: {motivo}",
+    }}, ensure_ascii=False))
+    sys.exit(0)

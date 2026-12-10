@@ -42,6 +42,7 @@ verify: up
 	$(COMPOSE) exec -T -e ANTHROPIC_API_KEY= -e DATABASE_URL agente pytest tests/db
 	$(COMPOSE) exec -T -e ANTHROPIC_API_KEY= -e DATABASE_URL agente pytest evals/
 	$(MAKE) --no-print-directory testes-host
+	git rev-parse HEAD > .verify-ok
 
 # Esvazia ANTHROPIC_API_KEY só para esta receita (sem a sintaxe NOME= cmd, que o cmd.exe não entende).
 # Fica num alvo sem pré-requisitos para não afetar o docker compose up.
