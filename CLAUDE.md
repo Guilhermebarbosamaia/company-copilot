@@ -19,6 +19,7 @@ Agente de IA vendido como serviço: o dono da empresa e a equipe perguntam sobre
 - Testes das evals (sem API, entram no verify): `docker compose exec -e ANTHROPIC_API_KEY= agente pytest evals/`
 - Evals de verdade (chamam a API do Claude, têm custo; rodar só quando pedido): `make evals` — meta ≥ 90%. Dataset em `evals/dataset.json`, dados em `fixtures/semente_agente.sql`
 - Migrations de negócio: `make migrar` (ou, fora do Docker, `DATABASE_URL=... python db/migrar.py`)
+- Sincronização periódica: serviço `sincronizador` do Compose (lê `SINC_PASTA_HOST` a cada `SINC_INTERVALO_MINUTOS`; uma rodada manual: `docker compose exec sincronizador python -m conectores.sincronizador --uma-vez`)
 - Importar planilhas: `python -m conectores.planilha <pasta-ou-arquivo> [--mapeamento clientes/<nome>/mapeamento.json]` (com DATABASE_URL); demo: `make importar-exemplo`
 - Banco: `make verify` já roda; fora do Docker, `DATABASE_URL=... pytest tests/db` (usuário que cria bancos e papéis; usa bancos temporários)
 - Hooks e estrutura (no host): `pytest tests/hooks tests/estrutura`
