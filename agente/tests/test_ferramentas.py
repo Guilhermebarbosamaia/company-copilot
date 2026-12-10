@@ -183,6 +183,49 @@ def test_executar_valida_argumentos(agente):
         executar(agente, "vendas_canceladas", {"inicio": DEZ[0], "fim": DEZ[1], "agrupar_por": "cor"})
 
 
+# consultar_sql: gráfico inferido do resultado ------------------------------------------
+
+POR_VENDEDOR = """SELECT d.nome AS vendedor, sum(v.valor_total) AS faturamento, count(*) AS vendas
+                  FROM vendas v JOIN vendedores d ON d.id = v.vendedor_id
+                  WHERE v.status = 'concluida' AND v.data_hora >= '2026-12-01' AND v.data_hora < '2027-01-01'
+                  GROUP BY d.nome ORDER BY d.nome"""
+
+
+def test_consultar_sql_com_rotulo_e_numero_traz_grafico_de_barras(agente):
+    r = executar(agente, "consultar_sql", {"consulta": POR_VENDEDOR, "motivo": "faturamento por vendedor"})
+    g = r.para_json()["grafico"]
+    assert g["tipo"] == "barras" and g["eixos"] == {"x": "vendedor", "y": "faturamento"}
+    assert g["dados"] == [{"rotulo": "Ana", "faturamento": 150.0}, {"rotulo": "Bruno", "faturamento": 150.0}]
+
+
+def test_consultar_sql_por_dia_traz_grafico_de_linha(agente):
+    consulta = """SELECT v.data_hora::date AS dia, v.id AS venda_id, sum(v.valor_total) AS total FROM vendas v
+                  WHERE v.status = 'concluida' GROUP BY 1, 2 ORDER BY 1"""
+    g = executar(agente, "consultar_sql", {"consulta": consulta, "motivo": "por dia"}).grafico
+    assert g["tipo"] == "linha" and g["eixos"] == {"x": "dia", "y": "total"}  # venda_id não vira valor
+
+
+@pytest.mark.parametrize(
+    "consulta",
+    [
+        "SELECT nome, preco_venda FROM produtos WHERE nome = 'Calça'",  # uma linha só
+        "SELECT nome, categoria FROM produtos",  # nenhuma coluna numérica
+        "SELECT id, preco_venda FROM produtos",  # nenhuma coluna de rótulo
+        "SELECT nome FROM produtos WHERE false",  # vazio
+    ],
+)
+def test_consultar_sql_sem_forma_de_grafico_nao_traz_grafico(agente, consulta):
+    assert executar(agente, "consultar_sql", {"consulta": consulta, "motivo": "teste"}).grafico is None
+
+
+def test_inferir_grafico_limita_pontos():
+    from agente.ferramentas.sql_livre import MAX_PONTOS_GRAFICO, inferir_grafico
+
+    linhas = [{"nome": f"p{i}", "qtd": i} for i in range(MAX_PONTOS_GRAFICO + 1)]
+    assert inferir_grafico(linhas) is None
+    assert inferir_grafico(linhas[:MAX_PONTOS_GRAFICO])["tipo"] == "barras"
+
+
 def test_periodo():
     p = Periodo.de("2026-12-01", "31/12/2026")
     assert p.dias == 31 and p.anterior() == Periodo.de("2026-10-31", "2026-11-30")

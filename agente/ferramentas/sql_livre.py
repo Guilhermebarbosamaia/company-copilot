@@ -10,11 +10,13 @@ from __future__ import annotations
 
 import logging
 import re
+from datetime import date
+from decimal import Decimal
 
 import psycopg
 from psycopg.rows import dict_row
 
-from agente.ferramentas.base import Resultado
+from agente.ferramentas.base import Resultado, grafico
 
 log = logging.getLogger("agente.consulta_livre")
 
@@ -67,6 +69,44 @@ def consultar_sql(conn, consulta: str, motivo: str = "", limite: int = LIMITE_PA
         dados=dados,
         resumo={"linhas": len(dados), "motivo": motivo},
         fonte={"tabelas": ["consulta livre"], "periodo": "conforme a consulta", "filtros": texto},
-        grafico=None,
+        grafico=inferir_grafico(dados),
         avisos=avisos,
     )
+
+
+MAX_PONTOS_GRAFICO = 50
+
+
+def _numerico(valor) -> bool:
+    return isinstance(valor, (int, float, Decimal)) and not isinstance(valor, bool)
+
+
+def inferir_grafico(dados: list[dict]) -> dict | None:
+    """Spec de gráfico quando o resultado tem a forma rótulo × número (ex.: vendedor × faturamento).
+
+    Rótulo: a primeira coluna de texto ou data. Valor: a primeira coluna numérica que não seja
+    identificador (id, *_id). Rótulo de data vira linha; os demais, barras. Sem gráfico para uma
+    linha só, para mais de MAX_PONTOS_GRAFICO linhas ou quando falta rótulo ou número.
+    """
+    if not 2 <= len(dados) <= MAX_PONTOS_GRAFICO:
+        return None
+    colunas = list(dados[0])
+
+    def preenchidos(coluna):
+        return [linha[coluna] for linha in dados if linha[coluna] is not None]
+
+    def eh_rotulo(coluna):
+        valores = preenchidos(coluna)
+        return bool(valores) and all(isinstance(v, (str, date)) for v in valores)
+
+    def eh_valor(coluna):
+        valores = preenchidos(coluna)
+        return not (coluna == "id" or coluna.endswith("_id")) and bool(valores) and all(map(_numerico, valores))
+
+    rotulo = next((c for c in colunas if eh_rotulo(c)), None)
+    valor = next((c for c in colunas if c != rotulo and eh_valor(c)), None)
+    if rotulo is None or valor is None:
+        return None
+    tipo = "linha" if all(isinstance(v, date) for v in preenchidos(rotulo)) else "barras"
+    pontos = [(linha[rotulo] if linha[rotulo] is not None else "(sem valor)", linha[valor] or 0) for linha in dados]
+    return grafico(tipo, rotulo, valor, pontos)
