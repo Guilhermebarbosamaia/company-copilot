@@ -15,7 +15,7 @@ O comerciante (dono e equipe) entra no painel, pergunta em português sobre a lo
 | M2 | Responde sobre vendas: faturamento, comparações, ticket médio, vendedores, clientes, canais, cancelamentos | evals | feito |
 | M3 | Responde sobre produtos: preço, categoria, mais e menos vendidos, inativos | evals | feito |
 | M4 | Responde sobre estoque: o que está baixo, zerado, quanto tem de um produto | evals | feito |
-| M5 | Mostra gráfico no chat quando ajuda (o agente manda a spec, o painel desenha) | evals | parcial #4 |
+| M5 | Mostra gráfico no chat quando ajuda (o agente manda a spec, o painel desenha) | evals, `painel/tests/Feature/ChatTest.php`, `painel/tests/Unit/GraficoChartJsTest.php` | feito |
 | M6 | Respeita limites: não altera dados, recusa o que não é da loja, não inventa número | evals, `tests/db/test_banco.py` | feito |
 | M7 | Dashboard de vendas (faturamento, comparação, canais, vendedores) | | pendente #12 |
 | M8 | Dashboard de estoque (abaixo do mínimo, zerado, parado) | | pendente #12 |
