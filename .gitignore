@@ -68,6 +68,8 @@ evals/resultados/
 # Dependências e builds
 # ---------------------------------------------------------------
 vendor/
+# Bibliotecas de navegador versionadas de propósito (ex.: Chart.js), servidas pelo painel.
+!painel/public/vendor/
 node_modules/
 __pycache__/
 *.py[cod]

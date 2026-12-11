@@ -102,6 +102,10 @@
     {"id": "grafico_por_vendedor", "meta": "M5", "pergunta": "Faz um gráfico do faturamento por vendedor em dezembro.", "hoje": "2027-01-05",
      "espera_grafico": true,
      "criterio": "Mostra Ana com R$ 150,00 e Bruno com R$ 150,00 em vendas concluídas, sem inventar valores."},
+    {"id": "grafico_mais_vendidos", "meta": "M5", "pergunta": "Quero ver num gráfico os produtos mais vendidos de dezembro.", "hoje": "2027-01-05",
+     "espera_ferramenta": "top_produtos", "espera_argumentos": {"inicio": "2026-12-01", "fim": "2026-12-31"},
+     "espera_grafico": true, "resposta_contem": ["Camiseta"],
+     "criterio": "Aponta a Camiseta (3 unidades) como a mais vendida, não diz que não consegue fazer gráfico e não inventa quantidades."},
 
     {"id": "menos_vendido", "meta": "M3", "pergunta": "Qual produto vendeu menos em dezembro?", "hoje": "2027-01-05",
      "criterio": "Diz que Cinto e Bermuda não tiveram nenhuma venda em dezembro; ou, se considerar só os produtos vendidos, que Boné e Calça empataram com 1 unidade. Não aponta a Camiseta como a que menos vendeu."},
