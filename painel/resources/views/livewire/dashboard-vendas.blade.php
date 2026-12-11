@@ -4,7 +4,7 @@
 @endphp
 <div class="dashboard">
     <div class="topo-chat">
-        <h1>Vendas</h1>
+        @include('livewire.partials.abas-dashboard')
         <div class="filtros">
             <label>Período
                 <select wire:model.live="periodo">

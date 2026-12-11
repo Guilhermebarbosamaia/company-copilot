@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Servicos\Dashboard\EstoqueDashboard;
 use App\Servicos\Dashboard\Periodo;
 use App\Servicos\Dashboard\VendasDashboard;
 use App\Servicos\GraficoChartJs;
@@ -14,15 +15,25 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 
 /**
- * Dashboard de vendas (RF05, M7): indicadores do período, comparação com o período anterior,
- * faturamento por dia, por canal e por vendedor. SQL direto (VendasDashboard), sem IA.
- * Para dono e equipe.
+ * Dashboard fixo (RF05), para dono e equipe, em abas. SQL direto, sem IA.
+ *  - Vendas (M7): indicadores do período, comparação com o período anterior,
+ *    faturamento por dia, por canal e por vendedor (VendasDashboard).
+ *  - Estoque (M8): posição atual; abaixo do mínimo, zerados e parados (EstoqueDashboard).
  */
 #[Layout('layouts.app')]
 #[Title('Dashboard')]
 class Dashboard extends Component
 {
     public const MAX_DIAS = 366;
+
+    public const ABAS = ['vendas' => 'Vendas', 'estoque' => 'Estoque'];
+
+    #[Url]
+    public string $aba = 'vendas';
+
+    /** Estoque: dias sem venda para um produto contar como parado. */
+    #[Url]
+    public int $parado = 60;
 
     #[Url]
     public string $periodo = 'este_mes';
@@ -43,8 +54,46 @@ class Dashboard extends Component
         }
     }
 
-    public function render(VendasDashboard $vendas)
+    public function render()
     {
+        return $this->aba === 'estoque'
+            ? $this->renderEstoque(app(EstoqueDashboard::class))
+            : $this->renderVendas(app(VendasDashboard::class));
+    }
+
+    private function renderEstoque(EstoqueDashboard $estoque)
+    {
+        if (! in_array($this->parado, EstoqueDashboard::DIAS_PARADO, true)) {
+            $this->parado = 60;
+        }
+        $dados = null;
+        $erro = null;
+        try {
+            $dados = $estoque->resumo($this->hoje(), $this->parado);
+        } catch (QueryException $e) {
+            report($e);
+            $erro = 'Não consegui ler os dados de estoque agora. Tente de novo em instantes.';
+        }
+
+        $grafico = $dados && $dados['abaixo'] ? GraficoChartJs::configurar([
+            'tipo' => 'barras',
+            'eixos' => ['x' => 'produto', 'y' => 'quantidade'],
+            'series' => ['quantidade_atual', 'estoque_minimo'],
+            'dados' => array_map(fn ($p) => ['rotulo' => $p['nome'], 'quantidade_atual' => $p['atual'], 'estoque_minimo' => $p['minimo']], $dados['abaixo']),
+        ]) : null;
+
+        return view('livewire.dashboard-estoque', [
+            'abas' => self::ABAS,
+            'opcoesParado' => EstoqueDashboard::DIAS_PARADO,
+            'dados' => $dados,
+            'erro' => $erro,
+            'grafico' => $grafico,
+        ]);
+    }
+
+    private function renderVendas(VendasDashboard $vendas)
+    {
+        $this->aba = 'vendas';
         $periodo = $this->periodoEscolhido();
         $dados = null;
         $erro = null;
@@ -58,7 +107,8 @@ class Dashboard extends Component
             }
         }
 
-        return view('livewire.dashboard', [
+        return view('livewire.dashboard-vendas', [
+            'abas' => self::ABAS,
             'opcoes' => Periodo::PREDEFINIDOS + ['intervalo' => 'Intervalo'],
             'dados' => $dados,
             'erro' => $erro,

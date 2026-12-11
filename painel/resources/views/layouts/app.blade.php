@@ -47,6 +47,9 @@
         .indicador { background:var(--cartao); border:1px solid var(--borda); border-radius:10px; padding:1rem; display:grid; gap:.15rem; }
         .indicador span { color:var(--suave); font-size:.9rem; } .indicador strong { font-size:1.5rem; font-variant-numeric:tabular-nums; }
         .indicador small { color:var(--suave); font-size:.85rem; } .indicador small.ok { color:var(--ok); } .indicador small.erro { color:var(--erro); }
+        .abas { display:flex; gap:.25rem; } .abas .aba { background:transparent; color:var(--suave); border:1px solid transparent; font-size:1.1rem; font-weight:600; padding:.35rem .8rem; }
+        .abas .aba.atual { color:var(--cor); border-color:var(--borda); background:var(--cartao); }
+        td.num, th.num { white-space:nowrap; } .tabela-estoque td.alerta { color:var(--erro); font-weight:600; }
         .lado-a-lado { display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:1rem; }
     </style>
     @livewireStyles

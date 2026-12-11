@@ -31,9 +31,10 @@ Fonte do cliente (planilha CSV/Excel, ...)
   - Papéis (`App\Enums\Papel`, coluna `users.papel`): `dono` vê tudo e gerencia usuários (gate `gerenciar-usuarios`); `equipe` usa chat e dashboard. O painel sempre mantém pelo menos um dono.
   - Login com limite de 5 tentativas por e-mail + IP.
 - Chat (`App\Livewire\Chat`): envia pergunta + histórico (só perguntas e respostas, até 40) ao agente por `App\Servicos\ClienteAgente`; mostra texto (markdown, sem HTML), fontes e avisos; erros do agente viram mensagem amigável. A conversa vive no componente ("Nova conversa" limpa).
-- Dashboard fixo (`/dashboard`, `App\Livewire\Dashboard`, para dono e equipe), sem IA:
+- Dashboard fixo (`/dashboard`, `App\Livewire\Dashboard`, para dono e equipe), sem IA, em abas (`?aba=vendas|estoque`):
   - Vendas (M7): faturamento, número de vendas, ticket médio e variação contra o período anterior; faturamento por dia, por canal e por vendedor. Consultas em `App\Servicos\Dashboard\VendasDashboard`, com o mesmo critério do agente (só vendas `concluida`).
-  - Filtro: este mês, mês passado, últimos 7/30 dias ou intervalo (até 366 dias). Comparação (`Periodo::anterior`): meses inteiros com os mesmos meses antes; período que começa no dia 1 de um mês, com os mesmos dias do mês anterior; o resto, com o mesmo número de dias imediatamente antes.
+  - Estoque (M8): posição atual dos produtos ativos (`App\Servicos\Dashboard\EstoqueDashboard`): zerados, abaixo do mínimo (quantidade ≤ mínimo, zerados primeiro, mesmo critério da ferramenta `estoque_baixo`; produto sem mínimo cadastrado vira aviso) e parados (com estoque e sem venda concluída nos últimos 30/60/90/180 dias, padrão 60; vendas depois de hoje não contam).
+  - Filtro de vendas: este mês, mês passado, últimos 7/30 dias ou intervalo (até 366 dias). Comparação (`Periodo::anterior`): meses inteiros com os mesmos meses antes; período que começa no dia 1 de um mês, com os mesmos dias do mês anterior; o resto, com o mesmo número de dias imediatamente antes.
   - Conexão `negocio` (`config/database.php`): login `copilot_agente` (o papel só leitura do agente), transação só leitura, limite de 5 s e fuso `FUSO_CLIENTE`.
   - Gráficos com o mesmo `GraficoChartJs` e o componente `<x-grafico>` do chat.
 - Renderiza gráficos com Chart.js (a partir da spec do agente).
