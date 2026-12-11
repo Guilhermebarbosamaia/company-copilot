@@ -42,6 +42,12 @@
         .dados-grafico table { margin-top:.5rem; font-size:.85rem; } .dados-grafico th, .dados-grafico td { padding:.3rem .6rem; }
         .num { text-align:right; font-variant-numeric:tabular-nums; }
         .mensagem.assistente:has(.grafico) { width:85%; }
+        .filtros { display:flex; gap:.75rem; align-items:end; flex-wrap:wrap; }
+        .indicadores { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:.75rem; margin:1rem 0; }
+        .indicador { background:var(--cartao); border:1px solid var(--borda); border-radius:10px; padding:1rem; display:grid; gap:.15rem; }
+        .indicador span { color:var(--suave); font-size:.9rem; } .indicador strong { font-size:1.5rem; font-variant-numeric:tabular-nums; }
+        .indicador small { color:var(--suave); font-size:.85rem; } .indicador small.ok { color:var(--ok); } .indicador small.erro { color:var(--erro); }
+        .lado-a-lado { display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:1rem; }
     </style>
     @livewireStyles
 </head>
@@ -49,6 +55,7 @@
     @auth
         <header>
             <span class="marca">Company Copilot</span>
+            <a href="{{ route('dashboard') }}" @class(['atual' => request()->routeIs('dashboard')])>Dashboard</a>
             <a href="{{ route('chat') }}" @class(['atual' => request()->routeIs('chat')])>Chat</a>
             @can('gerenciar-usuarios')
                 <a href="{{ route('usuarios') }}" @class(['atual' => request()->routeIs('usuarios')])>Usuários</a>

@@ -99,6 +99,29 @@ return [
             'sslmode' => env('DB_SSLMODE', 'prefer'),
         ],
 
+        // Tabelas de negócio (dashboard, RF05). Mesmo Postgres, mas com o papel só leitura
+        // copilot_agente (login ativado por `make migrar`) e, por garantia, transação só leitura
+        // e limite de tempo por consulta. O painel nunca escreve nessas tabelas.
+        'negocio' => [
+            'driver' => 'pgsql',
+            'host' => env('NEGOCIO_DB_HOST', env('DB_HOST', '127.0.0.1')),
+            'port' => env('NEGOCIO_DB_PORT', env('DB_PORT', '5432')),
+            'database' => env('NEGOCIO_DB_DATABASE', 'company_copilot'),
+            'username' => env('NEGOCIO_DB_USERNAME', 'copilot_agente'),
+            'password' => env('NEGOCIO_DB_PASSWORD', ''),
+            'charset' => 'utf8',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'search_path' => 'public',
+            'sslmode' => env('DB_SSLMODE', 'prefer'),
+            // Datas do dashboard no fuso do cliente (data_hora::date, "este mês").
+            'timezone' => env('FUSO_CLIENTE', 'America/Sao_Paulo'),
+            'server_options' => [
+                'default_transaction_read_only' => 'on',
+                'statement_timeout' => '5s',
+            ],
+        ],
+
         'sqlsrv' => [
             'driver' => 'sqlsrv',
             'url' => env('DB_URL'),
