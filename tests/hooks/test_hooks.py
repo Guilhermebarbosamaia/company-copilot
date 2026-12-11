@@ -30,7 +30,7 @@ def rodar(script, ferramenta, entrada, projeto, cwd=None, env_extra=None):
     dados = {"tool_name": ferramenta, "tool_input": entrada, "cwd": str(cwd or projeto)}
     r = subprocess.run(
         [sys.executable, str(HOOKS / script)],
-        input=json.dumps(dados), capture_output=True, text=True, env=env, timeout=30,
+        input=json.dumps(dados), capture_output=True, text=True, encoding="utf-8", env=env, timeout=30,
     )
     return r.returncode, r.stderr
 
@@ -257,3 +257,92 @@ def test_chave_esvaziada_na_linha_ou_no_container_permitida(projeto):
     assert bash(PYTEST, "env -u ANTHROPIC_API_KEY pytest", projeto, env_extra=env)[0] == PERMITIDO
     assert bash(PYTEST, "docker compose exec -e ANTHROPIC_API_KEY= agente pytest", projeto)[0] == PERMITIDO
     assert bash(PYTEST, "make verify", projeto, env_extra=env)[0] == PERMITIDO
+
+
+# --- Limites: pedem confirmação (ask) em vez de bloquear ---------------------------
+
+def decisao(script, ferramenta, entrada, projeto, extra=None):
+    """Roda o hook e devolve (código, permissionDecision ou None)."""
+    dados = {"tool_name": ferramenta, "tool_input": entrada, "cwd": str(projeto), **(extra or {})}
+    env = {k: v for k, v in os.environ.items() if k != "ANTHROPIC_API_KEY"}
+    env["CLAUDE_PROJECT_DIR"] = str(projeto)
+    r = subprocess.run([sys.executable, str(HOOKS / script)], input=json.dumps(dados),
+                       capture_output=True, text=True, encoding="utf-8", env=env, timeout=30)
+    saida = json.loads(r.stdout)["hookSpecificOutput"]["permissionDecision"] if r.stdout.strip() else None
+    return r.returncode, saida
+
+
+CARAS = "confirmar_acoes_caras.py"
+
+
+@pytest.mark.parametrize("comando", [
+    "make evals",
+    'make evals ARGS="--meta M4"',
+    "docker compose exec -T agente python -m evals.rodar --casos estoque_baixo",
+    "docker compose down -v",
+    "docker compose down --volumes",
+    "git push --force origin minha-branch",
+    "git push origin +minha-branch",
+    "git reset --hard origin/main",
+    "git clean -fd",
+    "psql -c 'DROP DATABASE copilot'",
+    "dropdb copilot",
+])
+def test_acoes_caras_pedem_confirmacao(projeto, comando):
+    assert decisao(CARAS, "Bash", {"command": comando}, projeto) == (0, "ask")
+
+
+@pytest.mark.parametrize("comando", [
+    "make verify",
+    "docker compose exec -T agente pytest evals/",
+    "docker compose down",
+    "git push -u origin minha-branch",
+    "git reset HEAD~1",
+    "git clean -n",
+    "make demo",
+])
+def test_acoes_comuns_seguem(projeto, comando):
+    assert decisao(CARAS, "Bash", {"command": comando}, projeto) == (0, None)
+
+
+META = "proteger_meta.py"
+
+
+@pytest.mark.parametrize("arquivo", ["docs/meta.md", ".claude/settings.json", ".claude/hooks/novo.py"])
+def test_meta_e_limites_pedem_confirmacao(projeto, arquivo):
+    assert decisao(META, "Edit", {"file_path": str(projeto / arquivo)}, projeto) == (0, "ask")
+
+
+@pytest.mark.parametrize("arquivo", ["docs/arquitetura.md", "evals/dataset.json", ".claude/skills/x/SKILL.md"])
+def test_outros_arquivos_seguem(projeto, arquivo):
+    assert decisao(META, "Write", {"file_path": str(projeto / arquivo)}, projeto) == (0, None)
+
+
+# --- Stop: não encerra com código alterado sem make verify --------------------------
+
+VERIFY = "exigir_verify.py"
+
+
+def parar(projeto, ativo=False):
+    return rodar(VERIFY, "", {}, projeto, env_extra=None) if not ativo else decisao(
+        VERIFY, "", {}, projeto, {"stop_hook_active": True})
+
+
+def test_stop_cobra_verify_quando_codigo_mudou(projeto):
+    g = repo_git(projeto, "minha-branch")
+    (projeto / "agente" / "x.py").write_text("x = 1\n")
+    g("add", "."); g("commit", "-qm", "base")
+    (projeto / "agente" / "x.py").write_text("x = 2\n")
+    codigo, erro = parar(projeto)
+    assert codigo == BLOQUEADO and "make verify" in erro and "agente/x.py" in erro
+
+    (projeto / ".verify-ok").write_text("abc\n")  # verify passou depois da mudança
+    assert parar(projeto)[0] == PERMITIDO
+
+
+def test_stop_nao_cobra_por_documentacao_nem_em_laco(projeto):
+    repo_git(projeto, "minha-branch")
+    (projeto / "LEIAME.md").write_text("doc\n")
+    assert parar(projeto)[0] == PERMITIDO
+    (projeto / "agente" / "y.py").write_text("y = 1\n")
+    assert parar(projeto, ativo=True)[0] == PERMITIDO

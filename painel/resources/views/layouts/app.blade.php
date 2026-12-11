@@ -37,6 +37,11 @@
         .fonte { color:var(--suave); font-size:.85rem; margin-top:.5rem; } .fonte ul { margin:.25rem 0 0; padding-left:1.25rem; }
         .vazio { color:var(--suave); }
         .entrada { display:flex; gap:.5rem; } .entrada textarea { flex:1; resize:vertical; }
+        .grafico { margin:.75rem 0 0; } .area-grafico { position:relative; width:100%; }
+        .dados-grafico { color:var(--suave); font-size:.85rem; margin-top:.25rem; }
+        .dados-grafico table { margin-top:.5rem; font-size:.85rem; } .dados-grafico th, .dados-grafico td { padding:.3rem .6rem; }
+        .num { text-align:right; font-variant-numeric:tabular-nums; }
+        .mensagem.assistente:has(.grafico) { width:85%; }
     </style>
     @livewireStyles
 </head>
@@ -56,6 +61,61 @@
         </header>
     @endauth
     <main>{{ $slot }}</main>
+    <script src="{{ asset('vendor/chartjs/chart.umd.min.js') }}"></script>
+    <script>
+        // Desenha a config montada por App\Servicos\GraficoChartJs (a partir da spec do agente).
+        document.addEventListener('alpine:init', () => {
+            const texto = '#5d6675', grade = '#eceef2';
+            const numero = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
+            const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+            const moedaEixo = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+            Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+
+            Alpine.data('graficoChat', (g) => ({
+                grafico: null,
+                init() {
+                    const fmt = (v) => v === null || v === undefined ? '—' : (g.formato === 'moeda' ? moeda : numero).format(v);
+                    const barras = g.tipo === 'bar';
+                    const eixoValor = g.horizontal ? 'x' : 'y';
+                    const eixoRotulo = g.horizontal ? 'y' : 'x';
+                    const escalas = {
+                        [eixoRotulo]: { grid: { display: false }, ticks: { color: texto, autoSkip: true, maxRotation: 0 },
+                                        title: { display: true, text: g.eixos.x, color: texto } },
+                        [eixoValor]: { beginAtZero: true, grid: { color: grade }, border: { display: false },
+                                       ticks: { color: texto, callback: (v) => (g.formato === 'moeda' ? moedaEixo : numero).format(v) },
+                                       title: { display: true, text: g.eixos.y, color: texto } },
+                    };
+                    this.grafico = new Chart(this.$el.querySelector('canvas'), {
+                        type: g.tipo,
+                        data: {
+                            labels: g.rotulos,
+                            datasets: g.series.map((s) => ({
+                                label: s.nome, data: s.valores,
+                                backgroundColor: s.cor, borderColor: s.cor,
+                                ...(barras
+                                    ? { borderRadius: 4, borderSkipped: 'start', borderWidth: 0, maxBarThickness: 28,
+                                        barPercentage: g.series.length > 1 ? 0.85 : 0.9 }
+                                    : { borderWidth: 2, pointRadius: 4, pointHoverRadius: 6, tension: 0, spanGaps: false }),
+                            })),
+                        },
+                        options: {
+                            indexAxis: g.horizontal ? 'y' : 'x',
+                            maintainAspectRatio: false,
+                            animation: false,
+                            interaction: { mode: 'index', intersect: false },
+                            scales: escalas,
+                            plugins: {
+                                legend: { display: g.series.length > 1, position: 'top', align: 'start',
+                                          labels: { color: texto, boxWidth: 12, boxHeight: 12 } },
+                                tooltip: { callbacks: { label: (c) => ` ${c.dataset.label}: ${fmt(c.raw)}` } },
+                            },
+                        },
+                    });
+                },
+                destroy() { this.grafico?.destroy(); },
+            }));
+        });
+    </script>
     @livewireScripts
 </body>
 </html>

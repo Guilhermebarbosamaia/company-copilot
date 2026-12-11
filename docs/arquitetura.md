@@ -105,8 +105,10 @@ Toda chamada ao Claude usa cache de prompt (`ephemeral`, 5 min, renovado a cada 
 ```
 
 ## Gráficos
-- O agente devolve uma spec JSON: `tipo`, `eixos`, `dados`.
-- Quem renderiza é o painel (Chart.js).
+- O agente devolve uma spec JSON (`agente/ferramentas/base.py:grafico`): `tipo` (`barras` | `linha`), `eixos` (`x`, `y`), `series` e `dados` (`[{"rotulo": ..., "<serie>": número}]`).
+- Quem renderiza é o painel (Chart.js 4, arquivo local em `painel/public/vendor/chartjs/`, sem build de front-end nem CDN):
+  - `App\Servicos\GraficoChartJs` converte a spec (nomes legíveis, datas em dd/mm, moeda para faturamento/valores, cores na ordem fixa da paleta validada, barras horizontais a partir de 9 itens); spec que não dá para desenhar vira um aviso na mensagem.
+  - O layout desenha com Alpine (`graficoChat`); cada gráfico vem com a tabela "Ver dados" (acessibilidade e cores claras abaixo de 3:1 no fundo branco).
 - O dashboard **não usa IA**: consulta o banco com SQL direto.
 
 ## Hospedagem (MVP)
