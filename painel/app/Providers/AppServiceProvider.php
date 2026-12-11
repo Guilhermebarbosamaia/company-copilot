@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\User;
+use App\Servicos\Dashboard\EstoqueDashboard;
 use App\Servicos\Dashboard\VendasDashboard;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -14,6 +15,7 @@ class AppServiceProvider extends ServiceProvider
     {
         // Dashboard: só a conexão só leitura das tabelas de negócio (config/database.php, 'negocio').
         $this->app->bind(VendasDashboard::class, fn () => new VendasDashboard(DB::connection('negocio')));
+        $this->app->bind(EstoqueDashboard::class, fn () => new EstoqueDashboard(DB::connection('negocio')));
     }
 
     public function boot(): void
