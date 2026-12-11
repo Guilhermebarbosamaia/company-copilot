@@ -14,7 +14,7 @@ endif
 export DATABASE_URL = postgresql://$(DB_USERNAME):$(DB_PASSWORD)@postgres:5432/$(DB_DATABASE)
 export AGENTE_DB_PASSWORD CONECTOR_DB_PASSWORD
 
-.PHONY: up migrar importar-exemplo evals verify testes-host
+.PHONY: up migrar importar-exemplo demo demo-planilhas evals verify testes-host
 
 up:
 	$(COMPOSE) up -d --build --wait
@@ -26,6 +26,15 @@ migrar: up
 # Importa as planilhas fictícias de fixtures/planilha_exemplo (rode make migrar antes).
 importar-exemplo: up
 	$(COMPOSE) exec -T -e DATABASE_URL agente python -m conectores.planilha fixtures/planilha_exemplo
+
+# Dados de demonstração (loja fictícia, 6 meses até hoje). Rode make migrar antes.
+# make demo: gera e importa no banco | make demo-planilhas: só gera as planilhas em ./dados (para mostrar a importação)
+# Opções: make demo DEMO_ARGS="--ate 2026-12-10 --meses 6 --semente 7"
+demo: up
+	$(COMPOSE) exec -T -e DATABASE_URL agente sh -c "python -m conectores.demo --saida /tmp/demo $(DEMO_ARGS) && python -m conectores.planilha /tmp/demo"
+
+demo-planilhas:
+	$(COMPOSE) run --rm -T -v "$(CURDIR)/dados:/saida" agente python -m conectores.demo --saida /saida $(DEMO_ARGS)
 
 # Evals: chamam a API do Claude DE VERDADE (custo). Usam ANTHROPIC_API_KEY do .env e um banco temporário.
 # Exemplos: make evals | make evals ARGS="--modelo claude-sonnet-5-5" | make evals ARGS="--casos data_ontem,sem_vendas"

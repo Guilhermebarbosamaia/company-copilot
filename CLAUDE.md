@@ -19,7 +19,8 @@ Agente de IA vendido como serviço: o dono da empresa e a equipe perguntam sobre
 - Testes das evals (sem API, entram no verify): `docker compose exec -e ANTHROPIC_API_KEY= agente pytest evals/`
 - Evals de verdade (chamam a API do Claude, têm custo; rodar só quando pedido): `make evals` (ou `make evals ARGS="--meta M4"`) — acerto ≥ 90%. Dataset em `evals/dataset.json`, dados em `fixtures/semente_agente.sql`
 - Migrations de negócio: `make migrar` (ou, fora do Docker, `DATABASE_URL=... python db/migrar.py`)
-- Importar planilhas: `python -m conectores.planilha <pasta-ou-arquivo> [--mapeamento clientes/<nome>/mapeamento.json]` (com DATABASE_URL); demo: `make importar-exemplo`
+- Importar planilhas: `python -m conectores.planilha <pasta-ou-arquivo> [--mapeamento clientes/<nome>/mapeamento.json]` (com DATABASE_URL); planilhas com erros de propósito: `make importar-exemplo`
+- Dados de demonstração (loja fictícia, 6 meses até hoje, para vídeo e apresentação): `make demo` (gera e importa no banco) ou `make demo-planilhas` (só gera as planilhas em `./dados`); gerador em `conectores/demo.py`
 - Banco: `make verify` já roda; fora do Docker, `DATABASE_URL=... pytest tests/db` (usuário que cria bancos e papéis; usa bancos temporários)
 - Hooks e estrutura (no host): `pytest tests/hooks tests/estrutura`
 
