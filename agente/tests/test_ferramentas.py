@@ -75,8 +75,8 @@ def test_faturamento_e_comparacao_com_periodo_anterior(agente):
     assert r.resumo["faturamento"] == Decimal("300")
     assert r.resumo["vendas"] == 3
     assert r.resumo["ticket_medio"] == Decimal("100.00")
-    # período anterior de 31 dias: 31/10 a 30/11 (só a venda 0901, de 200)
-    assert r.resumo["periodo_anterior"] == "31/10/2026 a 30/11/2026"
+    # mês inteiro: compara com novembro inteiro (só a venda 0901, de 200)
+    assert r.resumo["periodo_anterior"] == "01/11/2026 a 30/11/2026"
     assert r.resumo["faturamento_anterior"] == Decimal("200")
     assert r.resumo["variacao_percentual"] == Decimal("50.0")
 
@@ -98,10 +98,17 @@ def test_faturamento_com_pendentes(agente):
 def test_periodo_sem_vendas_avisa_em_vez_de_zero_enganoso(agente):
     r = faturamento(agente, *FEV_VAZIO)
     assert r.resumo["vendas"] == 0
-    assert r.resumo["variacao_percentual"] is None
     assert any("Nenhuma venda" in a for a in r.avisos)
-    assert any("não dá para calcular a variação" in a for a in r.avisos)
     assert r.grafico is None
+    # fevereiro inteiro é comparado com janeiro inteiro, que tem a venda 2001 (R$ 999)
+    assert r.resumo["periodo_anterior"] == "01/01/2027 a 31/01/2027"
+    assert r.resumo["variacao_percentual"] == Decimal("-100.0")
+
+
+def test_sem_vendas_nos_dois_periodos_nao_calcula_variacao(agente):
+    r = faturamento(agente, "2027-03-01", "2027-03-10")  # anterior: 19/02 a 28/02, também vazio
+    assert r.resumo["variacao_percentual"] is None
+    assert any("não dá para calcular a variação" in a for a in r.avisos)
 
     t = top_produtos(agente, *FEV_VAZIO)
     assert t.dados == [] and any("Nenhuma venda" in a for a in t.avisos)
@@ -183,9 +190,28 @@ def test_executar_valida_argumentos(agente):
         executar(agente, "vendas_canceladas", {"inicio": DEZ[0], "fim": DEZ[1], "agrupar_por": "cor"})
 
 
+@pytest.mark.parametrize(
+    "inicio, fim, anterior",
+    [
+        ("2026-12-01", "2026-12-31", ("2026-11-01", "2026-11-30")),  # mês inteiro → mês anterior inteiro
+        ("2026-03-01", "2026-03-31", ("2026-02-01", "2026-02-28")),  # 31 dias → fevereiro de 28
+        ("2024-03-01", "2024-03-31", ("2024-02-01", "2024-02-29")),  # ano bissexto
+        ("2027-01-01", "2027-01-31", ("2026-12-01", "2026-12-31")),  # vira o ano
+        ("2027-02-01", "2027-02-28", ("2027-01-01", "2027-01-31")),  # 28 dias → janeiro de 31
+        ("2026-01-01", "2026-03-31", ("2025-10-01", "2025-12-31")),  # trimestre → trimestre anterior
+        ("2026-12-01", "2026-12-10", ("2026-11-21", "2026-11-30")),  # mês até hoje: mesmo número de dias
+        ("2026-11-30", "2026-12-06", ("2026-11-23", "2026-11-29")),  # semana
+        ("2026-12-02", "2026-12-02", ("2026-12-01", "2026-12-01")),  # um dia
+    ],
+)
+def test_periodo_anterior(inicio, fim, anterior):
+    assert Periodo.de(inicio, fim).anterior() == Periodo.de(*anterior)
+
+
 def test_periodo():
     p = Periodo.de("2026-12-01", "31/12/2026")
-    assert p.dias == 31 and p.anterior() == Periodo.de("2026-10-31", "2026-11-30")
+    assert p.dias == 31 and p.meses_inteiros == 1
+    assert Periodo.de("2026-12-01", "2026-12-30").meses_inteiros == 0
     with pytest.raises(ValueError):
         Periodo.de("2026-12-31", "2026-12-01")
 

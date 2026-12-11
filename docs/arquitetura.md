@@ -40,7 +40,7 @@ Fonte do cliente (planilha CSV/Excel, ...)
 - Único componente que chama a Claude API.
 - **Ferramentas prontas** (function calling) em `agente/ferramentas/`, registradas em `registro.py` (função + schema no formato `tools` da API do Claude):
   - `top_produtos(inicio, fim, limite, por, incluir_pendentes)`: ranking por quantidade ou faturamento;
-  - `faturamento(inicio, fim, comparar, incluir_pendentes)`: total, vendas, ticket médio, dia a dia e comparação com o período anterior de mesmo tamanho;
+  - `faturamento(inicio, fim, comparar, incluir_pendentes)`: total, vendas, ticket médio, dia a dia e comparação com o período anterior (meses inteiros contra os meses inteiros anteriores; outros períodos contra o mesmo número de dias logo antes);
   - `estoque_baixo(limite)`: produtos ativos com quantidade ≤ mínimo, zerados primeiro;
   - `vendas_canceladas(inicio, fim, agrupar_por, limite)`: lista, valor perdido, taxa de cancelamento, motivo (de `extras`) e ranking por cliente/vendedor/canal/produto.
 - Canceladas nunca entram em faturamento e rankings; pendentes só com `incluir_pendentes`. Períodos são inclusivos, no fuso do cliente.

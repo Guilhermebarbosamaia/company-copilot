@@ -29,9 +29,19 @@ class Periodo:
     def dias(self) -> int:
         return (self.fim - self.inicio).days + 1
 
+    @property
+    def meses_inteiros(self) -> int:
+        """Quantos meses o período cobre se começa no dia 1 e termina no último dia de um mês; senão 0."""
+        if self.inicio.day != 1 or (self.fim + timedelta(days=1)).day != 1:
+            return 0
+        return (self.fim.year - self.inicio.year) * 12 + self.fim.month - self.inicio.month + 1
+
     def anterior(self) -> "Periodo":
-        """Período de mesmo tamanho imediatamente antes."""
+        """Período imediatamente antes: os mesmos N meses se o período for de meses inteiros
+        (dezembro → novembro, 1º trimestre → 4º trimestre); senão, o mesmo número de dias."""
         fim = self.inicio - timedelta(days=1)
+        if meses := self.meses_inteiros:
+            return Periodo(_primeiro_dia(fim, meses_atras=meses - 1), fim)
         return Periodo(fim - timedelta(days=self.dias - 1), fim)
 
     @property
@@ -41,6 +51,12 @@ class Periodo:
 
     def texto(self) -> str:
         return f"{self.inicio:%d/%m/%Y} a {self.fim:%d/%m/%Y}"
+
+
+def _primeiro_dia(dia: date, meses_atras: int = 0) -> date:
+    """Dia 1 do mês de `dia`, recuado `meses_atras` meses."""
+    total = dia.year * 12 + dia.month - 1 - meses_atras
+    return date(total // 12, total % 12 + 1, 1)
 
 
 def _data(valor: date | str) -> date:
