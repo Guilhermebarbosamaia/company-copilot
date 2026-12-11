@@ -65,8 +65,16 @@ services:
       QUEUE_CONNECTION: sync
       AGENTE_URL: http://agente:8001
       AGENTE_TOKEN: ${AGENTE_TOKEN}
+      # Dashboard: lê as tabelas de negócio com o papel só leitura (o mesmo do agente).
+      NEGOCIO_DB_DATABASE: ${DB_DATABASE}
+      NEGOCIO_DB_USERNAME: copilot_agente
+      NEGOCIO_DB_PASSWORD: ${AGENTE_DB_PASSWORD:-}
+      FUSO_CLIENTE: ${FUSO_CLIENTE:-America/Sao_Paulo}
     volumes:
       - ./painel:/app
+      # Só para os testes do dashboard montarem um banco temporário com as migrations e a semente.
+      - ./db:/repo/db:ro
+      - ./fixtures:/repo/fixtures:ro
     ports:
       - "${PAINEL_PORT:-8000}:8000"
     healthcheck:

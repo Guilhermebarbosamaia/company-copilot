@@ -17,7 +17,7 @@ O comerciante (dono e equipe) entra no painel, pergunta em português sobre a lo
 | M4 | Responde sobre estoque: o que está baixo, zerado, quanto tem de um produto | evals | feito |
 | M5 | Mostra gráfico no chat quando ajuda (o agente manda a spec, o painel desenha) | evals | parcial #4 |
 | M6 | Respeita limites: não altera dados, recusa o que não é da loja, não inventa número | evals, `tests/db/test_banco.py` | feito |
-| M7 | Dashboard de vendas (faturamento, comparação, canais, vendedores) | | pendente #12 |
+| M7 | Dashboard de vendas (faturamento, comparação, canais, vendedores) | `painel/tests/Feature/DashboardVendasTest.php`, `painel/tests/Unit/PeriodoTest.php` | feito |
 | M8 | Dashboard de estoque (abaixo do mínimo, zerado, parado) | | pendente #12 |
 | M9 | Dashboard de produtos (mais e menos vendidos, margem) | | pendente #12 |
 | M10 | Recebe os dados da planilha, com sincronização periódica | `conectores/tests/test_planilha.py` | parcial #21 |

@@ -1,6 +1,7 @@
 <?php
 
 use App\Livewire\Chat;
+use App\Livewire\Dashboard;
 use App\Livewire\Login;
 use App\Livewire\Usuarios;
 use Illuminate\Http\Request;
@@ -14,6 +15,7 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware('auth')->group(function () {
+    Route::get('/dashboard', Dashboard::class)->name('dashboard');
     Route::get('/chat', Chat::class)->name('chat');
     Route::get('/usuarios', Usuarios::class)->middleware('can:gerenciar-usuarios')->name('usuarios');
 
