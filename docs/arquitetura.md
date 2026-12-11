@@ -33,7 +33,7 @@ Fonte do cliente (planilha CSV/Excel, ...)
 - Chat (`App\Livewire\Chat`): envia pergunta + histórico (só perguntas e respostas, até 40) ao agente por `App\Servicos\ClienteAgente`; mostra texto (markdown, sem HTML), fontes e avisos; erros do agente viram mensagem amigável. A conversa vive no componente ("Nova conversa" limpa).
 - Dashboard fixo.
 - Renderiza gráficos com Chart.js (a partir da spec do agente).
-- Agenda a sincronização dos conectores.
+- Não agenda a sincronização dos conectores: isso é do serviço `sincronizador`. O dashboard (issue #12) pode mostrar a última sincronização a partir da tabela `sincronizacoes`.
 - **Não chama a Claude API**; fala só com o agente.
 
 ### `agente/` — Python + FastAPI
@@ -63,6 +63,7 @@ Fonte do cliente (planilha CSV/Excel, ...)
   - linha inválida é rejeitada sem derrubar o resto; o relatório lista inseridas, atualizadas e rejeitadas (linha e motivo);
   - formato brasileiro: `49,90`, `1.234,56`, `dd/mm/aaaa`; datas no fuso do cliente (padrão America/Sao_Paulo);
   - grava com o papel `copilot_conector` (nunca apaga).
+- Sincronização periódica (`conectores/sincronizador.py`, serviço `sincronizador` no Compose): a cada `SINC_INTERVALO_MINUTOS` (padrão 15) calcula a assinatura das planilhas da pasta montada (`SINC_PASTA_HOST`, padrão `./dados`, fora do git). Se nada mudou, só atualiza `verificada_em`; se mudou, importa e grava uma linha em `sincronizacoes` (status, inseridas, atualizadas, rejeitadas e o relatório). Erros (pasta ausente, banco fora do ar) são registrados e a próxima rodada tenta de novo.
 
 ### Banco — Postgres
 - Um banco por cliente (sem `tenant_id`).
