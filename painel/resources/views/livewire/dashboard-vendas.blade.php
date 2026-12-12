@@ -5,19 +5,7 @@
 <div class="dashboard">
     <div class="topo-chat">
         @include('livewire.partials.abas-dashboard')
-        <div class="filtros">
-            <label>Período
-                <select wire:model.live="periodo">
-                    @foreach ($opcoes as $valor => $rotulo)
-                        <option value="{{ $valor }}">{{ $rotulo }}</option>
-                    @endforeach
-                </select>
-            </label>
-            @if ($periodo === 'intervalo')
-                <label>De <input type="date" wire:model.live="inicio"></label>
-                <label>Até <input type="date" wire:model.live="fim"></label>
-            @endif
-        </div>
+        @include('livewire.partials.filtro-periodo')
     </div>
     @error('inicio') <p class="erro">{{ $message }}</p> @enderror
     @error('fim') <p class="erro">{{ $message }}</p> @enderror

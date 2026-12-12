@@ -19,7 +19,7 @@ O comerciante (dono e equipe) entra no painel, pergunta em português sobre a lo
 | M6 | Respeita limites: não altera dados, recusa o que não é da loja, não inventa número | evals, `tests/db/test_banco.py` | feito |
 | M7 | Dashboard de vendas (faturamento, comparação, canais, vendedores) | `painel/tests/Feature/DashboardVendasTest.php`, `painel/tests/Unit/PeriodoTest.php` | feito |
 | M8 | Dashboard de estoque (abaixo do mínimo, zerado, parado) | `painel/tests/Feature/DashboardEstoqueTest.php`, `painel/tests/Feature/DashboardEstoqueVazioTest.php` | feito |
-| M9 | Dashboard de produtos (mais e menos vendidos, margem) | | pendente #12 |
+| M9 | Dashboard de produtos (mais e menos vendidos, margem) | `painel/tests/Feature/DashboardProdutosTest.php`, `painel/tests/Feature/DashboardProdutosVazioTest.php` | feito |
 | M10 | Recebe os dados da planilha, com sincronização periódica | `conectores/tests/test_planilha.py` | parcial #21 |
 | M11 | Recebe os dados do ERP do cliente | | pendente #23 |
 
