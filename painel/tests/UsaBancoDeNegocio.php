@@ -48,6 +48,12 @@ trait UsaBancoDeNegocio
         DB::connection('negocio')->statement('SET ROLE copilot_agente');
     }
 
+    /** Ajusta os dados da semente num teste (como admin, fora da conexão só leitura do painel). */
+    protected function executarComoAdmin(string $sql): void
+    {
+        $this->pdoAdmin($this->bancoDeNegocio)->exec($sql);
+    }
+
     private function apagarBancoDeNegocio(): void
     {
         if (! $this->bancoDeNegocio) {

@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Servicos\Dashboard\EstoqueDashboard;
 use App\Servicos\Dashboard\Periodo;
+use App\Servicos\Dashboard\ProdutosDashboard;
 use App\Servicos\Dashboard\VendasDashboard;
 use App\Servicos\GraficoChartJs;
 use Carbon\CarbonImmutable;
@@ -19,6 +20,7 @@ use Livewire\Component;
  *  - Vendas (M7): indicadores do período, comparação com o período anterior,
  *    faturamento por dia, por canal e por vendedor (VendasDashboard).
  *  - Estoque (M8): posição atual; abaixo do mínimo, zerados e parados (EstoqueDashboard).
+ *  - Produtos (M9): mais e menos vendidos do período e margem, onde há custo (ProdutosDashboard).
  */
 #[Layout('layouts.app')]
 #[Title('Dashboard')]
@@ -26,7 +28,7 @@ class Dashboard extends Component
 {
     public const MAX_DIAS = 366;
 
-    public const ABAS = ['vendas' => 'Vendas', 'estoque' => 'Estoque'];
+    public const ABAS = ['vendas' => 'Vendas', 'produtos' => 'Produtos', 'estoque' => 'Estoque'];
 
     #[Url]
     public string $aba = 'vendas';
@@ -56,9 +58,43 @@ class Dashboard extends Component
 
     public function render()
     {
-        return $this->aba === 'estoque'
-            ? $this->renderEstoque(app(EstoqueDashboard::class))
-            : $this->renderVendas(app(VendasDashboard::class));
+        return match ($this->aba) {
+            'estoque' => $this->renderEstoque(app(EstoqueDashboard::class)),
+            'produtos' => $this->renderProdutos(app(ProdutosDashboard::class)),
+            default => $this->renderVendas(app(VendasDashboard::class)),
+        };
+    }
+
+    private function renderProdutos(ProdutosDashboard $produtos)
+    {
+        $periodo = $this->periodoEscolhido();
+        $dados = null;
+        $erro = null;
+
+        if ($periodo) {
+            try {
+                $dados = $produtos->resumo($periodo);
+            } catch (QueryException $e) {
+                report($e);
+                $erro = 'Não consegui ler os dados de produtos agora. Tente de novo em instantes.';
+            }
+        }
+
+        $grafico = $dados && $dados['mais_vendidos'] ? GraficoChartJs::configurar([
+            'tipo' => 'barras',
+            'eixos' => ['x' => 'produto', 'y' => 'quantidade'],
+            'series' => ['quantidade'],
+            'dados' => array_map(fn ($p) => ['rotulo' => $p['nome'], 'quantidade' => $p['quantidade']], $dados['mais_vendidos']),
+        ]) : null;
+
+        return view('livewire.dashboard-produtos', [
+            'abas' => self::ABAS,
+            'opcoes' => Periodo::PREDEFINIDOS + ['intervalo' => 'Intervalo'],
+            'dados' => $dados,
+            'erro' => $erro,
+            'grafico' => $grafico,
+            'chave' => $periodo ? $periodo->inicio->toDateString().'_'.$periodo->fim->toDateString() : '',
+        ]);
     }
 
     private function renderEstoque(EstoqueDashboard $estoque)
