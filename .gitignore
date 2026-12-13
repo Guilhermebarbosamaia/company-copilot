@@ -54,6 +54,7 @@ dumps/
 backups/
 exports/
 clientes/*/dados/
+/dados/
 
 # Bancos locais
 *.sqlite

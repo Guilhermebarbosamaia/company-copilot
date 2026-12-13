@@ -48,6 +48,28 @@ services:
       timeout: 3s
       retries: 10
 
+  # Sincronização periódica do conector de planilhas (RF06): lê SINC_PASTA_HOST a cada
+  # SINC_INTERVALO_MINUTOS e grava com o papel copilot_conector (sem DELETE). Antes do
+  # `make migrar` o papel não tem login: o serviço só registra o erro e tenta de novo.
+  sincronizador:
+    build:
+      context: .
+      dockerfile: agente/Dockerfile
+    user: "${UID:-1000}:${GID:-1000}"
+    command: ["python", "-m", "conectores.sincronizador"]
+    environment:
+      CONECTOR_DATABASE_URL: postgresql://copilot_conector:${CONECTOR_DB_PASSWORD:-}@postgres:5432/${DB_DATABASE}
+      SINC_PASTA: /dados
+      SINC_INTERVALO_MINUTOS: ${SINC_INTERVALO_MINUTOS:-15}
+      SINC_MAPEAMENTO: ${SINC_MAPEAMENTO:-}
+      FUSO_CLIENTE: ${FUSO_CLIENTE:-America/Sao_Paulo}
+    volumes:
+      - ${SINC_PASTA_HOST:-./dados}:/dados:ro
+      - ./conectores:/app/conectores
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   painel:
     build: ./painel
     user: "${UID:-1000}:${GID:-1000}"
