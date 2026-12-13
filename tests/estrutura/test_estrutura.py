@@ -17,6 +17,15 @@ def test_migrations_do_laravel_nao_tocam_tabelas_de_negocio():
     assert not tocadas & set(TABELAS), f"Laravel mexe em tabelas de negócio: {tocadas & set(TABELAS)}"
 
 
+def test_painel_roda_as_migrations_do_laravel_ao_subir():
+    # Sem as tabelas do painel não há login nem `painel:usuario` numa instalação nova.
+    entrypoint = (RAIZ / "painel" / "docker" / "entrypoint.sh").read_text(encoding="utf-8")
+    linhas = [l.strip() for l in entrypoint.splitlines() if not l.strip().startswith("#")]
+    migrate = next((i for i, l in enumerate(linhas) if l.startswith("php artisan migrate --force")), None)
+    assert migrate is not None, "entrypoint do painel não roda `php artisan migrate --force`"
+    assert migrate < linhas.index('exec "$@"'), "o migrate precisa rodar antes de subir o servidor"
+
+
 def test_healthcheck_do_painel_usa_rota_up():
     compose = (RAIZ / "docker-compose.yml").read_text(encoding="utf-8")
     bloco_painel = compose.split("\n  painel:")[1].split("\n  postgres:")[0]
