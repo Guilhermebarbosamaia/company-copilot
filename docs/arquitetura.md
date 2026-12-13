@@ -73,7 +73,7 @@ Fonte do cliente (planilha CSV/Excel, ...)
 ### Banco — Postgres
 - Um banco por cliente (sem `tenant_id`).
 - Tabelas de negócio: migrations SQL em `db/migrations/`, aplicadas por `db/migrar.py` (controle em `db_migracoes`).
-- Tabelas do painel (users, sessions, cache, jobs): migrations do Laravel. Nenhuma migration do Laravel toca tabelas de negócio.
+- Tabelas do painel (users, sessions, cache, jobs): migrations do Laravel, aplicadas pelo entrypoint do painel a cada subida (`php artisan migrate --force`). Nenhuma migration do Laravel toca tabelas de negócio.
 - Papéis: `copilot_agente` (só SELECT) e `copilot_conector` (SELECT, INSERT, UPDATE; sem DELETE nem DDL).
 - Modelo do núcleo Detalhes em [modelo-dados.md](modelo-dados.md).
 
