@@ -20,7 +20,7 @@ O comerciante (dono e equipe) entra no painel, pergunta em português sobre a lo
 | M7 | Dashboard de vendas (faturamento, comparação, canais, vendedores) | `painel/tests/Feature/DashboardVendasTest.php`, `painel/tests/Unit/PeriodoTest.php` | feito |
 | M8 | Dashboard de estoque (abaixo do mínimo, zerado, parado) | `painel/tests/Feature/DashboardEstoqueTest.php`, `painel/tests/Feature/DashboardEstoqueVazioTest.php` | feito |
 | M9 | Dashboard de produtos (mais e menos vendidos, margem) | `painel/tests/Feature/DashboardProdutosTest.php`, `painel/tests/Feature/DashboardProdutosVazioTest.php` | feito |
-| M10 | Recebe os dados da planilha, com sincronização periódica | `conectores/tests/test_planilha.py` | parcial #21 |
+| M10 | Recebe os dados da planilha, com sincronização periódica | `conectores/tests/test_planilha.py`, `conectores/tests/test_sincronizador.py` | feito |
 | M11 | Recebe os dados do ERP do cliente | | pendente #23 |
 
 "evals" quer dizer: os casos de `evals/dataset.json` com esse `meta` passam com acerto ≥ 90% em `make evals ARGS="--meta Mx"`.
