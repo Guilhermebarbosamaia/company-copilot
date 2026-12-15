@@ -43,9 +43,13 @@ class Ferramenta:
 FERRAMENTAS: dict[str, Ferramenta] = {
     "top_produtos": Ferramenta(
         vendas.top_produtos,
-        "Ranking dos produtos mais vendidos num período, por quantidade ou por faturamento. "
-        "Use para 'o que mais vendeu', 'produtos campeões', 'top 10 do mês'. Ignora vendas canceladas.",
+        "Ranking de produtos num período, por quantidade ou por faturamento. ordem='maiores' (padrão): "
+        "os que mais venderam; use para 'o que mais vendeu', 'produtos campeões', 'top 10 do mês'. "
+        "ordem='menores': os que menos venderam, incluindo produtos ativos sem nenhuma venda; use para "
+        "'o que menos vendeu', 'piores produtos', 'o que está parado'. Ignora vendas canceladas.",
         {
+            "ordem": {"type": "string", "enum": ["maiores", "menores"],
+                      "description": "maiores (padrão) ou menores. Em menores entram produtos ativos sem venda."},
             "inicio": {**DATA, "description": "Primeiro dia do período (AAAA-MM-DD)."},
             "fim": {**DATA, "description": "Último dia do período, inclusive (AAAA-MM-DD)."},
             "limite": {"type": "integer", "minimum": 1, "maximum": 100, "description": "Quantos produtos. Padrão 10."},
