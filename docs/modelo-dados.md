@@ -12,6 +12,7 @@ Núcleo do MVP. **Um banco por cliente** (sem `tenant_id`). Toda tabela tem uma 
 | `estoque` | `produto_id` (um registro por produto), `quantidade_atual`, `estoque_minimo`, `atualizado_em` |
 | `clientes` | `codigo`, `nome`, `cidade` |
 | `vendedores` | `codigo`, `nome` |
+| `sincronizacoes` | registro do conector: `conector`, `origem`, `iniciada_em`, `terminada_em`, `verificada_em`, `assinatura`, `status` (`ok`, `com_rejeicoes`, `erro`), `inseridas`, `atualizadas`, `rejeitadas`, `detalhes` |
 
 Todas também têm `id` e `extras`. Códigos são únicos (`produtos.codigo`, `clientes.codigo`, `vendedores.codigo`, `vendas.numero`), um produto aparece uma vez por venda (`itens_venda`: venda + produto) e as relações são chaves estrangeiras.
 
