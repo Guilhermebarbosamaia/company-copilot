@@ -38,7 +38,7 @@ jobs:
       # vendor/ não está no git; o entrypoint do painel instala na primeira subida.
       # Fazer isso antes evita que o health check do painel estoure durante o composer install.
       - name: Dependências do painel
-        run: docker compose run --rm --no-deps painel true
+        run: docker compose run --rm --no-deps -e PAINEL_MIGRAR=0 painel true
 
       - run: make verify
 

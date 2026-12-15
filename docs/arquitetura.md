@@ -31,9 +31,14 @@ Fonte do cliente (planilha CSV/Excel, ...)
   - Papéis (`App\Enums\Papel`, coluna `users.papel`): `dono` vê tudo e gerencia usuários (gate `gerenciar-usuarios`); `equipe` usa chat e dashboard. O painel sempre mantém pelo menos um dono.
   - Login com limite de 5 tentativas por e-mail + IP.
 - Chat (`App\Livewire\Chat`): envia pergunta + histórico (só perguntas e respostas, até 40) ao agente por `App\Servicos\ClienteAgente`; mostra texto (markdown, sem HTML), fontes e avisos; erros do agente viram mensagem amigável. A conversa vive no componente ("Nova conversa" limpa).
-- Dashboard fixo.
+- Dashboard fixo (`/dashboard`, `App\Livewire\Dashboard`, para dono e equipe), sem IA, em abas (`?aba=vendas|estoque`):
+  - Vendas (M7): faturamento, número de vendas, ticket médio e variação contra o período anterior; faturamento por dia, por canal e por vendedor. Consultas em `App\Servicos\Dashboard\VendasDashboard`, com o mesmo critério do agente (só vendas `concluida`).
+  - Estoque (M8): posição atual dos produtos ativos (`App\Servicos\Dashboard\EstoqueDashboard`): zerados, abaixo do mínimo (quantidade ≤ mínimo, zerados primeiro, mesmo critério da ferramenta `estoque_baixo`; produto sem mínimo cadastrado vira aviso) e parados (com estoque e sem venda concluída nos últimos 30/60/90/180 dias, padrão 60; vendas depois de hoje não contam).
+  - Filtro de vendas: este mês, mês passado, últimos 7/30 dias ou intervalo (até 366 dias). Comparação (`Periodo::anterior`): meses inteiros com os mesmos meses antes; período que começa no dia 1 de um mês, com os mesmos dias do mês anterior; o resto, com o mesmo número de dias imediatamente antes.
+  - Conexão `negocio` (`config/database.php`): login `copilot_agente` (o papel só leitura do agente), transação só leitura, limite de 5 s e fuso `FUSO_CLIENTE`.
+  - Gráficos com o mesmo `GraficoChartJs` e o componente `<x-grafico>` do chat.
 - Renderiza gráficos com Chart.js (a partir da spec do agente).
-- Agenda a sincronização dos conectores.
+- Não agenda a sincronização dos conectores: isso é do serviço `sincronizador`. O dashboard (issue #12) pode mostrar a última sincronização a partir da tabela `sincronizacoes`.
 - **Não chama a Claude API**; fala só com o agente.
 
 ### `agente/` — Python + FastAPI
@@ -63,11 +68,12 @@ Fonte do cliente (planilha CSV/Excel, ...)
   - linha inválida é rejeitada sem derrubar o resto; o relatório lista inseridas, atualizadas e rejeitadas (linha e motivo);
   - formato brasileiro: `49,90`, `1.234,56`, `dd/mm/aaaa`; datas no fuso do cliente (padrão America/Sao_Paulo);
   - grava com o papel `copilot_conector` (nunca apaga).
+- Sincronização periódica (`conectores/sincronizador.py`, serviço `sincronizador` no Compose): a cada `SINC_INTERVALO_MINUTOS` (padrão 15) calcula a assinatura das planilhas da pasta montada (`SINC_PASTA_HOST`, padrão `./dados`, fora do git). Se nada mudou, só atualiza `verificada_em`; se mudou, importa e grava uma linha em `sincronizacoes` (status, inseridas, atualizadas, rejeitadas e o relatório). Erros (pasta ausente, banco fora do ar) são registrados e a próxima rodada tenta de novo.
 
 ### Banco — Postgres
 - Um banco por cliente (sem `tenant_id`).
 - Tabelas de negócio: migrations SQL em `db/migrations/`, aplicadas por `db/migrar.py` (controle em `db_migracoes`).
-- Tabelas do painel (users, sessions, cache, jobs): migrations do Laravel. Nenhuma migration do Laravel toca tabelas de negócio.
+- Tabelas do painel (users, sessions, cache, jobs): migrations do Laravel, aplicadas pelo entrypoint do painel a cada subida (`php artisan migrate --force`). Nenhuma migration do Laravel toca tabelas de negócio.
 - Papéis: `copilot_agente` (só SELECT) e `copilot_conector` (SELECT, INSERT, UPDATE; sem DELETE nem DDL).
 - Modelo do núcleo Detalhes em [modelo-dados.md](modelo-dados.md).
 
@@ -105,8 +111,10 @@ Toda chamada ao Claude usa cache de prompt (`ephemeral`, 5 min, renovado a cada 
 ```
 
 ## Gráficos
-- O agente devolve uma spec JSON: `tipo`, `eixos`, `dados`.
-- Quem renderiza é o painel (Chart.js).
+- O agente devolve uma spec JSON (`agente/ferramentas/base.py:grafico`): `tipo` (`barras` | `linha`), `eixos` (`x`, `y`), `series` e `dados` (`[{"rotulo": ..., "<serie>": número}]`).
+- Quem renderiza é o painel (Chart.js 4, arquivo local em `painel/public/vendor/chartjs/`, sem build de front-end nem CDN):
+  - `App\Servicos\GraficoChartJs` converte a spec (nomes legíveis, datas em dd/mm, moeda para faturamento/valores, cores na ordem fixa da paleta validada, barras horizontais a partir de 9 itens); spec que não dá para desenhar vira um aviso na mensagem.
+  - O layout desenha com Alpine (`graficoChat`); cada gráfico vem com a tabela "Ver dados" (acessibilidade e cores claras abaixo de 3:1 no fundo branco).
 - O dashboard **não usa IA**: consulta o banco com SQL direto.
 
 ## Hospedagem (MVP)

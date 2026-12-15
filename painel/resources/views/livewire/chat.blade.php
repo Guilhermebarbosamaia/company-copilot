@@ -13,7 +13,12 @@
                     <div class="texto">{!! \Illuminate\Support\Str::markdown($m['texto'], ['html_input' => 'strip', 'allow_unsafe_links' => false]) !!}</div>
 
                     @if (! empty($m['grafico']))
-                        <p class="nota">Esta resposta tem um gráfico ({{ $m['grafico']['tipo'] ?? 'gráfico' }}).</p>
+                        @php($g = \App\Servicos\GraficoChartJs::configurar($m['grafico']))
+                        @if ($g)
+                            <x-grafico :g="$g" />
+                        @else
+                            <p class="nota">Esta resposta veio com um gráfico que o painel não sabe desenhar.</p>
+                        @endif
                     @endif
 
                     @foreach ($m['avisos'] ?? [] as $aviso)
