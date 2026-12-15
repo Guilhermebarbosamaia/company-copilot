@@ -1,7 +1,7 @@
 """Roda as evals contra a API do Claude de verdade (tem custo). Uso:
 
     make evals                                   # no Docker
-    python -m evals.rodar [--modelo M] [--juiz M] [--casos id1,id2] [--minimo 0.9]
+    python -m evals.rodar [--modelo M] [--juiz M] [--casos id1,id2] [--meta M2,M3] [--minimo 0.9]
 
 Cria um banco temporário com fixtures/semente_agente.sql, responde cada pergunta do
 dataset com o agente real e avalia. Salva o resultado em evals/resultados/.
@@ -33,13 +33,17 @@ DATASET = PASTA / "dataset.json"
 SEMENTE = RAIZ / "fixtures" / "semente_agente.sql"
 
 
-def carregar_casos(caminho: Path = DATASET, ids: list[str] | None = None) -> list[dict]:
+def carregar_casos(caminho: Path = DATASET, ids: list[str] | None = None, metas: list[str] | None = None) -> list[dict]:
     casos = json.loads(caminho.read_text(encoding="utf-8"))["casos"]
     if ids:
         desconhecidos = set(ids) - {c["id"] for c in casos}
         if desconhecidos:
             raise SystemExit(f"casos inexistentes: {', '.join(sorted(desconhecidos))}")
         casos = [c for c in casos if c["id"] in ids]
+    if metas:
+        casos = [c for c in casos if c.get("meta") in metas]
+        if not casos:
+            raise SystemExit(f"nenhum caso para {', '.join(metas)} (veja docs/meta.md)")
     return casos
 
 
@@ -85,6 +89,16 @@ def resumo(resultados: list[ResultadoCaso]) -> dict:
     }
 
 
+def por_meta(casos: list[dict], resultados: list[ResultadoCaso]) -> dict[str, tuple[int, int]]:
+    """Placar (aprovados, total) por item de docs/meta.md."""
+    meta_do_caso = {c["id"]: c.get("meta", "?") for c in casos}
+    placar: dict[str, tuple[int, int]] = {}
+    for r in resultados:
+        ok, total = placar.get(meta_do_caso[r.id], (0, 0))
+        placar[meta_do_caso[r.id]] = (ok + r.aprovado, total + 1)
+    return dict(sorted(placar.items(), key=lambda kv: int(kv[0][1:]) if kv[0][1:].isdigit() else 999))
+
+
 def imprimir(r: ResultadoCaso) -> None:
     marca = "OK  " if r.aprovado else "FALHOU"
     print(f"[{marca}] {r.id}")
@@ -97,6 +111,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--modelo", help="modelo do agente (padrão: AGENTE_MODELO)")
     parser.add_argument("--juiz", help=f"modelo do juiz (padrão: EVALS_MODELO_JUIZ ou {JUIZ_PADRAO})")
     parser.add_argument("--casos", help="ids separados por vírgula")
+    parser.add_argument("--meta", help="itens de docs/meta.md separados por vírgula (ex.: M2,M4)")
     parser.add_argument("--minimo", type=float, default=0.9, help="acerto mínimo (0 a 1). Padrão 0.9")
     args = parser.parse_args(argv)
 
@@ -115,7 +130,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.modelo:
         config = replace(config, modelo=args.modelo)
     modelo_juiz = args.juiz or os.environ.get("EVALS_MODELO_JUIZ") or JUIZ_PADRAO
-    casos = carregar_casos(ids=args.casos.split(",") if args.casos else None)
+    casos = carregar_casos(ids=args.casos.split(",") if args.casos else None,
+                           metas=args.meta.split(",") if args.meta else None)
     print(f"Evals: {len(casos)} casos | agente: {config.modelo} | juiz: {modelo_juiz}\n")
 
     with banco_temporario(url) as url_banco:
@@ -125,6 +141,10 @@ def main(argv: list[str] | None = None) -> int:
         resultados = rodar_casos(agente, casos, criar_juiz(cliente, modelo_juiz), ao_terminar=imprimir)
 
     placar = resumo(resultados)
+    placar["por_meta"] = por_meta(casos, resultados)
+    print("\nPor item da meta (docs/meta.md): " + " | ".join(
+        f"{m} {ok}/{total}{'' if ok / total >= args.minimo else ' ABAIXO'}"
+        for m, (ok, total) in placar["por_meta"].items()))
     print(f"\nAcerto: {placar['aprovados']}/{placar['total']} ({placar['acerto']:.0%}) | "
           f"tokens: {placar['tokens_entrada']} entrada, {placar['tokens_saida']} saída, "
           f"cache {placar['tokens_cache_escrita']} gravados / {placar['tokens_cache_leitura']} lidos | "

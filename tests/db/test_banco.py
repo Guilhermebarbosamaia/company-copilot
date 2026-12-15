@@ -106,6 +106,21 @@ def test_agente_nao_escreve(conn, comando):
     espera_erro(conn, errors.InsufficientPrivilege, comando)
 
 
+def test_sincronizacoes_agente_le_e_conector_registra_sem_apagar(conn):
+    conn.execute("SET ROLE copilot_conector")
+    conn.execute(
+        "INSERT INTO sincronizacoes (conector, origem, iniciada_em, terminada_em, verificada_em, status)"
+        " VALUES ('planilha', '/dados', now(), now(), now(), 'ok')"
+    )
+    conn.execute("UPDATE sincronizacoes SET verificada_em = now()")
+    espera_erro(conn, errors.InsufficientPrivilege, "DELETE FROM sincronizacoes")
+    conn.commit()
+    conn.execute("RESET ROLE")
+    conn.execute("SET ROLE copilot_agente")
+    assert conn.execute("SELECT count(*) FROM sincronizacoes").fetchone()[0] == 1
+    espera_erro(conn, errors.InsufficientPrivilege, "UPDATE sincronizacoes SET status = 'erro'")
+
+
 def test_agente_nao_le_tabela_de_controle(conn):
     conn.execute("SET ROLE copilot_agente")
     espera_erro(conn, errors.InsufficientPrivilege, "SELECT * FROM db_migracoes")
