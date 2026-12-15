@@ -57,7 +57,8 @@ FERRAMENTAS: dict[str, Ferramenta] = {
     "faturamento": Ferramenta(
         vendas.faturamento,
         "Faturamento total, número de vendas e ticket médio de um período, dia a dia, comparado ao "
-        "período anterior de mesmo tamanho. Use para 'quanto vendi', 'faturamento da semana vs. semana passada'. "
+        "período anterior (mês inteiro → mês anterior inteiro; outros períodos → mesmo número de dias "
+        "logo antes). Use para 'quanto vendi', 'faturamento da semana vs. semana passada'. "
         "Ignora vendas canceladas.",
         {
             "inicio": {**DATA, "description": "Primeiro dia do período (AAAA-MM-DD)."},
