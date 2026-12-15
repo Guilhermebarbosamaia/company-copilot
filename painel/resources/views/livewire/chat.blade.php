@@ -1,10 +1,28 @@
 <div class="chat">
     <div class="topo-chat">
         <h1>Chat</h1>
-        @if ($mensagens)
-            <button class="secundario" wire:click="novaConversa">Nova conversa</button>
-        @endif
     </div>
+
+    <nav class="abas" aria-label="Conversas">
+        <div role="tablist">
+            @if ($conversaId === null)
+                <span class="aba atual" role="tab" aria-selected="true">Nova conversa</span>
+            @endif
+            @foreach ($this->conversas as $c)
+                <span class="aba {{ $c->id === $conversaId ? 'atual' : '' }}" wire:key="aba-{{ $c->id }}">
+                    <button type="button" role="tab" class="abrir" title="{{ $c->titulo }}"
+                            aria-selected="{{ $c->id === $conversaId ? 'true' : 'false' }}"
+                            wire:click="abrir({{ $c->id }})">{{ $c->titulo }}</button>
+                    <button type="button" class="fechar" aria-label="Apagar a conversa “{{ $c->titulo }}”"
+                            wire:click="apagar({{ $c->id }})"
+                            wire:confirm="Apagar esta conversa? Ela some do histórico e não dá para recuperar.">×</button>
+                </span>
+            @endforeach
+        </div>
+        @if ($conversaId !== null)
+            <button type="button" class="secundario nova" wire:click="novaConversa">+ Nova conversa</button>
+        @endif
+    </nav>
 
     <div class="mensagens">
         @forelse ($mensagens as $i => $m)

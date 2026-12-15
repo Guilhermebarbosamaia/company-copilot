@@ -27,6 +27,16 @@
         table { width:100%; border-collapse:collapse; background:var(--cartao); border:1px solid var(--borda); border-radius:10px; }
         th, td { text-align:left; padding:.5rem .75rem; border-bottom:1px solid var(--borda); }
         .topo-chat { display:flex; justify-content:space-between; align-items:center; }
+        .abas { display:flex; gap:.5rem; align-items:flex-end; border-bottom:1px solid var(--borda); margin-bottom:1rem; }
+        .abas [role=tablist] { display:flex; gap:.25rem; overflow-x:auto; flex:1; min-width:0; }
+        .aba { display:flex; align-items:center; flex:none; max-width:14rem; border:1px solid var(--borda); border-bottom:0; border-radius:8px 8px 0 0; background:var(--fundo); color:var(--suave); font-size:.9rem; }
+        span.aba[aria-selected], .aba > .abrir { padding:.4rem .75rem; }
+        .aba.atual { background:var(--cartao); color:var(--texto); font-weight:600; margin-bottom:-1px; }
+        .aba button { background:transparent; color:inherit; border-radius:0; font-weight:inherit; }
+        .aba .abrir { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left; }
+        .aba .fechar { padding:.4rem .5rem .4rem 0; color:var(--suave); }
+        .aba .fechar:hover { color:var(--erro); }
+        .abas .nova { flex:none; margin-bottom:.35rem; padding:.3rem .75rem; font-size:.9rem; }
         .mensagens { display:grid; gap:.75rem; margin-bottom:1rem; }
         .mensagem { padding:.75rem 1rem; border-radius:10px; max-width:85%; }
         .mensagem.usuario { background:var(--cor); color:#fff; justify-self:end; white-space:pre-wrap; }
