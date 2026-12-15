@@ -12,7 +12,7 @@ from agente.chat import ChamadaFerramenta
 from agente.ferramentas import FERRAMENTAS, executar
 from agente.tests.api_falsa import ClienteFalso, texto
 from evals.avaliadores import checar, criar_juiz, interpretar_veredito, normalizar
-from evals.rodar import carregar_casos, main, resumo, rodar_casos
+from evals.rodar import carregar_casos, main, por_meta, resumo, rodar_casos
 
 CASOS = carregar_casos()
 
@@ -218,3 +218,20 @@ def test_runner_com_agente_real_e_api_falsa(banco_com_dados):
     [r] = rodar_casos(agente, [caso])
     assert r.aprovado, r.falhas()
     assert "2026-12-03" in api.chamadas[0]["system"][0]["text"]
+
+
+# Meta (docs/meta.md) ------------------------------------------------------------------
+
+def test_filtro_por_meta():
+    estoque = carregar_casos(metas=["M4"])
+    assert estoque and {c["meta"] for c in estoque} == {"M4"}
+    assert len(carregar_casos(metas=["M2", "M4"])) > len(estoque)
+    with pytest.raises(SystemExit, match="M99"):
+        carregar_casos(metas=["M99"])
+
+
+def test_placar_por_meta():
+    casos = [{"id": "a", "meta": "M10"}, {"id": "b", "meta": "M2"}, {"id": "c", "meta": "M2"}]
+    resultados = [SimpleNamespace(id="a", aprovado=True), SimpleNamespace(id="b", aprovado=True),
+                  SimpleNamespace(id="c", aprovado=False)]
+    assert por_meta(casos, resultados) == {"M2": (1, 2), "M10": (1, 1)}

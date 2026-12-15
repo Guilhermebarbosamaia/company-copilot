@@ -27,7 +27,12 @@ class ChatTest extends TestCase
     {
         return [
             'texto' => 'O mais vendido foi o **Café 500g**.',
-            'grafico' => ['tipo' => 'barra', 'eixos' => ['x' => 'produto', 'y' => 'quantidade'], 'dados' => [['produto' => 'Café 500g', 'quantidade' => 42]]],
+            'grafico' => [
+                'tipo' => 'barras',
+                'eixos' => ['x' => 'produto', 'y' => 'quantidade'],
+                'series' => ['quantidade'],
+                'dados' => [['rotulo' => 'Café 500g', 'quantidade' => 42]],
+            ],
             'fonte' => [['tabelas' => ['itens_venda', 'vendas', 'produtos'], 'periodo' => '01/12/2026 a 07/12/2026']],
             'avisos' => [],
             'ferramentas' => [['nome' => 'top_produtos', 'argumentos' => [], 'ok' => true, 'erro' => null]],
@@ -67,7 +72,47 @@ class ChatTest extends TestCase
 
         $c = Livewire::test(Chat::class)->set('pergunta', 'gráfico do top 1')->call('enviar');
 
-        $this->assertSame('barra', $c->get('mensagens')[1]['grafico']['tipo']);
+        $this->assertSame('barras', $c->get('mensagens')[1]['grafico']['tipo']);
+    }
+
+    public function test_grafico_aparece_com_tabela_de_dados(): void
+    {
+        Http::fake(['agente:8001/chat' => Http::response($this->respostaDoAgente())]);
+
+        Livewire::test(Chat::class)
+            ->set('pergunta', 'top produtos')->call('enviar')
+            ->assertSeeHtml('x-data="graficoChat(')
+            ->assertSeeHtml('<canvas role="img"')
+            ->assertSee('Ver dados')
+            ->assertSeeHtml('<th>Produto</th>')
+            ->assertSeeHtml('<th class="num">Quantidade</th>')
+            ->assertSeeHtml('<td class="num">42</td>');
+    }
+
+    public function test_resposta_sem_grafico_nao_desenha_nada(): void
+    {
+        Http::fake(['agente:8001/chat' => Http::response($this->respostaDoAgente(['grafico' => null]))]);
+
+        Livewire::test(Chat::class)
+            ->set('pergunta', 'oi')->call('enviar')
+            ->assertDontSeeHtml('<canvas')
+            ->assertDontSee('Ver dados');
+    }
+
+    public function test_grafico_que_o_painel_nao_conhece_vira_aviso(): void
+    {
+        Http::fake(['agente:8001/chat' => Http::response($this->respostaDoAgente(['grafico' => ['tipo' => 'pizza', 'dados' => []]]))]);
+
+        Livewire::test(Chat::class)
+            ->set('pergunta', 'oi')->call('enviar')
+            ->assertDontSeeHtml('<canvas')
+            ->assertSee('o painel não sabe desenhar');
+    }
+
+    public function test_layout_carrega_o_chart_js_local(): void
+    {
+        $this->get('/chat')->assertOk()->assertSee('vendor/chartjs/chart.umd.min.js');
+        $this->assertFileExists(public_path('vendor/chartjs/chart.umd.min.js'));
     }
 
     public function test_historico_vai_nas_perguntas_seguintes(): void

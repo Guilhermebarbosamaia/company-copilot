@@ -12,22 +12,30 @@ Agente de IA vendido como serviço: o dono da empresa e a equipe perguntam sobre
 ## Como rodar e testar
 - Primeira vez: `cp .env.example .env`
 - Subir tudo: `docker compose up -d` (painel em http://localhost:8000; o agente só é acessível pela rede interna, em `http://agente:8001`)
-- Primeiro acesso ao painel: `docker compose exec painel php artisan painel:usuario <email> --nome="..." --papel=dono` (pede a senha). Papéis: `dono` (tudo + cadastra usuários) e `equipe` (chat e dashboard)
+- Primeiro acesso ao painel (as tabelas do painel já são criadas ao subir, pelo entrypoint): `docker compose exec painel php artisan painel:usuario <email> --nome="..." --papel=dono` (pede a senha). Papéis: `dono` (tudo + cadastra usuários) e `equipe` (chat e dashboard)
 - Verificar tudo: `make verify` — sobe os containers e roda os três abaixo dentro deles; falha se qualquer um falhar
-- Painel: `docker compose exec painel php artisan test` (SQLite em memória, forçado em `phpunit.xml` via `<server>`; o `TestCase` aborta se o banco não for esse)
+- Painel: `docker compose exec painel php artisan test` (SQLite em memória, forçado em `phpunit.xml` via `<server>`; o `TestCase` aborta se o banco não for esse). Os testes do dashboard (`Tests\UsaBancoDeNegocio`) criam e apagam um Postgres temporário com as migrations e `fixtures/semente_agente.sql`, por isso rodam dentro do compose
 - Agente e conectores: `docker compose exec -e ANTHROPIC_API_KEY= agente pytest`
 - Testes das evals (sem API, entram no verify): `docker compose exec -e ANTHROPIC_API_KEY= agente pytest evals/`
-- Evals de verdade (chamam a API do Claude, têm custo; rodar só quando pedido): `make evals` — meta ≥ 90%. Dataset em `evals/dataset.json`, dados em `fixtures/semente_agente.sql`
+- Evals de verdade (chamam a API do Claude, têm custo; rodar só quando pedido): `make evals` (ou `make evals ARGS="--meta M4"`) — acerto ≥ 90%. Dataset em `evals/dataset.json`, dados em `fixtures/semente_agente.sql`
 - Migrations de negócio: `make migrar` (ou, fora do Docker, `DATABASE_URL=... python db/migrar.py`)
+- Sincronização periódica: serviço `sincronizador` do Compose (lê `SINC_PASTA_HOST` a cada `SINC_INTERVALO_MINUTOS`; uma rodada manual: `docker compose exec sincronizador python -m conectores.sincronizador --uma-vez`)
 - Importar planilhas: `python -m conectores.planilha <pasta-ou-arquivo> [--mapeamento clientes/<nome>/mapeamento.json]` (com DATABASE_URL); demo: `make importar-exemplo`
 - Banco: `make verify` já roda; fora do Docker, `DATABASE_URL=... pytest tests/db` (usuário que cria bancos e papéis; usa bancos temporários)
 - Hooks e estrutura (no host): `pytest tests/hooks tests/estrutura`
 
 Nenhum teste pode depender de `ANTHROPIC_API_KEY` nem de internet.
 
-Proibições são aplicadas por hooks em `.claude/hooks/`.
+## Fluxo de desenvolvimento
+1. **Meta como verdade:** `docs/meta.md` descreve o produto pronto em itens (M1…). Toda issue diz qual item avança e qual é o critério de pronto. Mudar a meta é decisão do dono do projeto.
+2. **Testar até atingir o objetivo da issue:** `make verify` passando e, se a issue mexe em respostas do agente, `make evals ARGS="--meta Mx"` com acerto ≥ 90% (com custo: só quando pedido). Não se baixa a régua para passar: nada de apagar caso de eval nem afrouxar critério. Caso novo de eval leva `"meta"`, e `tests/estrutura/test_meta.py` confere a meta contra testes e evals.
+3. **Hooks para limitar** (`.claude/hooks/`, testados em `tests/hooks`):
+   - bloqueiam: push na main, `.env` no git, pytest com chave, planilha fora de `fixtures/`, SQL de escrita no agente;
+   - pedem confirmação: evals de verdade, `docker compose down -v`, push forçado, `reset --hard`, `clean -f`, apagar banco, editar a meta ou os próprios hooks;
+   - o hook Stop não deixa encerrar com código alterado depois do último `make verify` que passou.
+4. **Skills para o que se repete:** `.claude/skills/` (ex.: `/briefing`).
 
-Uma tarefa só está pronta quando `make verify` passa.
+Os hooks rodam com `python3` no host: sem Python instalado, eles não rodam.
 
 ## Regras
 1. O agente é só leitura: nunca escreve, altera ou apaga dados. Só os conectores escrevem, e apenas nas tabelas do modelo padrão.
@@ -42,3 +50,4 @@ Uma tarefa só está pronta quando `make verify` passa.
 - Arquitetura: `docs/arquitetura.md`
 - Requisitos (RF01–RF07 e fora do escopo): `docs/requisitos.md`
 - Modelo de dados: `docs/modelo-dados.md`
+- Meta (o produto pronto): `docs/meta.md`
