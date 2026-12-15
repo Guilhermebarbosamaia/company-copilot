@@ -14,18 +14,24 @@ use Livewire\Component;
 
 /**
  * Chat com o agente (RF01–RF04). Cada conversa fica gravada (tabelas `conversas` e
- * `mensagens_conversa`) e vira uma aba; cada usuário vê só as suas. "Nova conversa" abre uma
- * aba em branco, que só é gravada na primeira pergunta. Mensagens de erro do agente não são
- * gravadas nem vão no histórico.
+ * `mensagens_conversa`) e aparece na lista lateral, com busca; cada usuário vê só as suas.
+ * "Nova conversa" abre uma conversa em branco, que só é gravada na primeira pergunta.
+ * Mensagens de erro do agente não são gravadas nem vão no histórico.
  * O gráfico que o agente devolve (spec JSON) fica guardado na mensagem para o painel desenhar.
  */
 #[Layout('layouts.app')]
 #[Title('Chat')]
 class Chat extends Component
 {
-    public const MAX_ABAS = 30;
+    public const MAX_LISTA = 50;
 
     public string $pergunta = '';
+
+    /** Filtra a lista lateral pelo título ou pelo texto das mensagens. */
+    public string $busca = '';
+
+    #[Locked]
+    public string $titulo = 'Nova conversa';
 
     #[Locked]
     public ?int $conversaId = null;
@@ -41,13 +47,20 @@ class Chat extends Component
         }
     }
 
-    /** Abas: as conversas do usuário, a mais recente primeiro. */
+    /** Lista lateral: as conversas do usuário, a mais recente primeiro, filtradas pela busca. */
     #[Computed]
     public function conversas(): Collection
     {
+        $termo = mb_strtolower(mb_substr(trim($this->busca), 0, 100));
+
         return auth()->user()->conversas()
+            ->when($termo !== '', function ($q) use ($termo) {
+                $like = '%'.$termo.'%'; // % e _ digitados viram curinga: inofensivo numa busca
+                $q->where(fn ($q) => $q->whereRaw('lower(titulo) like ?', [$like])
+                    ->orWhereHas('mensagens', fn ($m) => $m->whereRaw('lower(texto) like ?', [$like])));
+            })
             ->latest('updated_at')->latest('id')
-            ->limit(self::MAX_ABAS)
+            ->limit(self::MAX_LISTA)
             ->get(['id', 'titulo']);
     }
 
@@ -69,6 +82,7 @@ class Chat extends Component
         $conversa = $this->conversaAtual()
             ?? auth()->user()->conversas()->create(['titulo' => Conversa::tituloDe($pergunta)]);
         $this->conversaId = $conversa->id;
+        $this->titulo = $conversa->titulo;
 
         $conversa->mensagens()->create(['papel' => 'usuario', 'texto' => $pergunta]);
         $this->mensagens[] = ['papel' => 'usuario', 'texto' => $pergunta];
@@ -96,6 +110,7 @@ class Chat extends Component
         $conversa = auth()->user()->conversas()->with('mensagens')->findOrFail($id);
 
         $this->conversaId = $conversa->id;
+        $this->titulo = $conversa->titulo;
         $this->mensagens = $conversa->mensagens->map->paraChat()->all();
         $this->reset('pergunta');
         $this->resetErrorBag();
@@ -103,7 +118,7 @@ class Chat extends Component
 
     public function novaConversa(): void
     {
-        $this->reset('conversaId', 'mensagens', 'pergunta');
+        $this->reset('conversaId', 'titulo', 'mensagens', 'pergunta');
         $this->resetErrorBag();
     }
 

@@ -1,28 +1,35 @@
+<div class="tela-chat">
+<aside class="lateral" aria-label="Conversas">
+    <button type="button" class="nova" wire:click="novaConversa">+ Nova conversa</button>
+
+    <input type="search" class="busca" wire:model.live.debounce.300ms="busca"
+           placeholder="Buscar conversas" aria-label="Buscar conversas">
+
+    <ul class="lista-conversas">
+        @forelse ($this->conversas as $c)
+            <li class="item-conversa {{ $c->id === $conversaId ? 'atual' : '' }}" wire:key="conversa-{{ $c->id }}"
+                x-data="{ menu: false }" x-on:click.outside="menu = false" x-on:keydown.escape="menu = false">
+                <button type="button" class="abrir" title="{{ $c->titulo }}"
+                        @if ($c->id === $conversaId) aria-current="true" @endif
+                        wire:click="abrir({{ $c->id }})">{{ $c->titulo }}</button>
+                <button type="button" class="tres-pontos" aria-haspopup="menu" x-bind:aria-expanded="menu"
+                        aria-label="Opções da conversa “{{ $c->titulo }}”" x-on:click="menu = ! menu">⋯</button>
+                <div class="menu-conversa" role="menu" x-show="menu" x-cloak>
+                    <button type="button" role="menuitem" class="excluir"
+                            wire:click="apagar({{ $c->id }})"
+                            wire:confirm="Excluir esta conversa? Ela some do histórico e não dá para recuperar.">Excluir</button>
+                </div>
+            </li>
+        @empty
+            <li class="sem-conversas">{{ $busca !== '' ? 'Nenhuma conversa encontrada.' : 'Suas conversas aparecem aqui.' }}</li>
+        @endforelse
+    </ul>
+</aside>
+
 <div class="chat">
     <div class="topo-chat">
-        <h1>Chat</h1>
+        <h1>{{ $titulo }}</h1>
     </div>
-
-    <nav class="abas" aria-label="Conversas">
-        <div role="tablist">
-            @if ($conversaId === null)
-                <span class="aba atual" role="tab" aria-selected="true">Nova conversa</span>
-            @endif
-            @foreach ($this->conversas as $c)
-                <span class="aba {{ $c->id === $conversaId ? 'atual' : '' }}" wire:key="aba-{{ $c->id }}">
-                    <button type="button" role="tab" class="abrir" title="{{ $c->titulo }}"
-                            aria-selected="{{ $c->id === $conversaId ? 'true' : 'false' }}"
-                            wire:click="abrir({{ $c->id }})">{{ $c->titulo }}</button>
-                    <button type="button" class="fechar" aria-label="Apagar a conversa “{{ $c->titulo }}”"
-                            wire:click="apagar({{ $c->id }})"
-                            wire:confirm="Apagar esta conversa? Ela some do histórico e não dá para recuperar.">×</button>
-                </span>
-            @endforeach
-        </div>
-        @if ($conversaId !== null)
-            <button type="button" class="secundario nova" wire:click="novaConversa">+ Nova conversa</button>
-        @endif
-    </nav>
 
     <div class="mensagens">
         @forelse ($mensagens as $i => $m)
@@ -74,4 +81,5 @@
         <button type="submit" wire:loading.attr="disabled" wire:target="enviar">Enviar</button>
     </form>
     @error('pergunta') <p class="erro">{{ $message }}</p> @enderror
+</div>
 </div>

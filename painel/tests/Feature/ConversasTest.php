@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-/** Conversas gravadas e abas do chat. O agente é simulado com Http::fake. */
+/** Conversas gravadas e lista lateral do chat. O agente é simulado com Http::fake. */
 class ConversasTest extends TestCase
 {
     use RefreshDatabase;
@@ -85,15 +85,63 @@ class ConversasTest extends TestCase
         $this->assertStringEndsWith('…', $titulo);
     }
 
-    public function test_conversas_aparecem_como_abas_da_mais_recente_para_a_mais_antiga(): void
+    public function test_conversas_aparecem_na_lateral_da_mais_recente_para_a_mais_antiga(): void
     {
         $antiga = $this->conversaDe($this->ana, 'Estoque baixo');
         $antiga->forceFill(['updated_at' => now()->subDay()])->saveQuietly();
         $this->conversaDe($this->ana, 'Vendas de dezembro');
 
         Livewire::test(Chat::class)
-            ->assertSeeInOrder(['Nova conversa', 'Vendas de dezembro', 'Estoque baixo'])
-            ->assertSeeHtml('role="tablist"');
+            ->assertSeeHtml('<aside class="lateral" aria-label="Conversas">')
+            ->assertSeeInOrder(['+ Nova conversa', 'Buscar conversas', 'Vendas de dezembro', 'Estoque baixo']);
+    }
+
+    public function test_excluir_fica_dentro_do_menu_de_tres_pontos_e_pede_confirmacao(): void
+    {
+        $this->conversaDe($this->ana, 'Vendas');
+
+        Livewire::test(Chat::class)
+            ->assertSeeHtml('aria-label="Opções da conversa “Vendas”"')
+            ->assertSeeHtml('aria-haspopup="menu"')
+            ->assertSeeHtml('role="menu" x-show="menu" x-cloak')
+            ->assertSeeInOrder(['⋯', 'role="menuitem"', 'wire:confirm="Excluir esta conversa?', 'Excluir</button>'], false)
+            ->assertDontSeeHtml('class="fechar"');
+    }
+
+    public function test_busca_filtra_pelo_titulo_e_pelo_texto_das_mensagens(): void
+    {
+        $this->conversaDe($this->ana, 'Faturamento de novembro', [['usuario', 'Quanto vendi?']]);
+        $this->conversaDe($this->ana, 'Reposição', [['usuario', 'O que está com ESTOQUE baixo?']]);
+        $this->conversaDe($this->ana, 'Clientes');
+
+        Livewire::test(Chat::class)
+            ->set('busca', 'NOVEMBRO')
+            ->assertSee('Faturamento de novembro')->assertDontSee('Reposição')->assertDontSee('Clientes')
+            ->set('busca', 'estoque')
+            ->assertSee('Reposição')->assertDontSee('Faturamento de novembro')
+            ->set('busca', 'nada disso')
+            ->assertSee('Nenhuma conversa encontrada.')
+            ->set('busca', '')
+            ->assertSee('Faturamento de novembro')->assertSee('Reposição')->assertSee('Clientes');
+    }
+
+    public function test_busca_nao_mostra_conversas_de_outro_usuario(): void
+    {
+        $this->conversaDe(User::factory()->create(), 'Estoque do Bruno', [['usuario', 'estoque']]);
+        $this->conversaDe($this->ana, 'Outra coisa');
+
+        Livewire::test(Chat::class)->set('busca', 'estoque')
+            ->assertDontSee('Estoque do Bruno')->assertSee('Nenhuma conversa encontrada.');
+    }
+
+    public function test_titulo_da_conversa_aberta_vira_o_cabecalho(): void
+    {
+        $c = $this->conversaDe($this->ana, 'Vendas por canal');
+
+        Livewire::test(Chat::class)
+            ->assertSeeHtml('<h1>Nova conversa</h1>')
+            ->call('abrir', $c->id)->assertSeeHtml('<h1>Vendas por canal</h1>')
+            ->call('novaConversa')->assertSeeHtml('<h1>Nova conversa</h1>');
     }
 
     public function test_abrir_uma_aba_mostra_a_conversa_gravada_com_grafico(): void
@@ -110,7 +158,7 @@ class ConversasTest extends TestCase
             ->assertSee('Quanto vendi?')
             ->assertSeeHtml('<strong>R$ 300,00</strong>')
             ->assertSeeHtml('<canvas role="img"')
-            ->assertSee('+ Nova conversa');
+            ->assertSeeHtml('aria-current="true"');
     }
 
     public function test_link_com_conversa_abre_a_aba(): void
