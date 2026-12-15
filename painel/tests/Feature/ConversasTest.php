@@ -93,7 +93,8 @@ class ConversasTest extends TestCase
 
         Livewire::test(Chat::class)
             ->assertSeeHtml('<aside class="lateral" aria-label="Conversas">')
-            ->assertSeeInOrder(['+ Nova conversa', 'Buscar conversas', 'Vendas de dezembro', 'Estoque baixo']);
+            ->assertSeeInOrder(['Nova conversa', 'Conversas', 'Vendas de dezembro', 'Estoque baixo'])
+            ->assertDontSeeHtml('type="search"');
     }
 
     public function test_excluir_fica_dentro_do_menu_de_tres_pontos_e_pede_confirmacao(): void
@@ -106,32 +107,6 @@ class ConversasTest extends TestCase
             ->assertSeeHtml('role="menu" x-show="menu" x-cloak')
             ->assertSeeInOrder(['⋯', 'role="menuitem"', 'wire:confirm="Excluir esta conversa?', 'Excluir</button>'], false)
             ->assertDontSeeHtml('class="fechar"');
-    }
-
-    public function test_busca_filtra_pelo_titulo_e_pelo_texto_das_mensagens(): void
-    {
-        $this->conversaDe($this->ana, 'Faturamento de novembro', [['usuario', 'Quanto vendi?']]);
-        $this->conversaDe($this->ana, 'Reposição', [['usuario', 'O que está com ESTOQUE baixo?']]);
-        $this->conversaDe($this->ana, 'Clientes');
-
-        Livewire::test(Chat::class)
-            ->set('busca', 'NOVEMBRO')
-            ->assertSee('Faturamento de novembro')->assertDontSee('Reposição')->assertDontSee('Clientes')
-            ->set('busca', 'estoque')
-            ->assertSee('Reposição')->assertDontSee('Faturamento de novembro')
-            ->set('busca', 'nada disso')
-            ->assertSee('Nenhuma conversa encontrada.')
-            ->set('busca', '')
-            ->assertSee('Faturamento de novembro')->assertSee('Reposição')->assertSee('Clientes');
-    }
-
-    public function test_busca_nao_mostra_conversas_de_outro_usuario(): void
-    {
-        $this->conversaDe(User::factory()->create(), 'Estoque do Bruno', [['usuario', 'estoque']]);
-        $this->conversaDe($this->ana, 'Outra coisa');
-
-        Livewire::test(Chat::class)->set('busca', 'estoque')
-            ->assertDontSee('Estoque do Bruno')->assertSee('Nenhuma conversa encontrada.');
     }
 
     public function test_titulo_da_conversa_aberta_vira_o_cabecalho(): void

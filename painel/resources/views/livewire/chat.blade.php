@@ -1,10 +1,10 @@
 <div class="tela-chat">
 <aside class="lateral" aria-label="Conversas">
-    <button type="button" class="nova" wire:click="novaConversa">+ Nova conversa</button>
+    <button type="button" class="nova" wire:click="novaConversa">
+        <span class="icone" aria-hidden="true">+</span> Nova conversa
+    </button>
 
-    <input type="search" class="busca" wire:model.live.debounce.300ms="busca"
-           placeholder="Buscar conversas" aria-label="Buscar conversas">
-
+    <h2 class="titulo-lista">Conversas</h2>
     <ul class="lista-conversas">
         @forelse ($this->conversas as $c)
             <li class="item-conversa {{ $c->id === $conversaId ? 'atual' : '' }}" wire:key="conversa-{{ $c->id }}"
@@ -21,7 +21,7 @@
                 </div>
             </li>
         @empty
-            <li class="sem-conversas">{{ $busca !== '' ? 'Nenhuma conversa encontrada.' : 'Suas conversas aparecem aqui.' }}</li>
+            <li class="sem-conversas">Suas conversas aparecem aqui.</li>
         @endforelse
     </ul>
 </aside>

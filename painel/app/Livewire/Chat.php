@@ -14,7 +14,7 @@ use Livewire\Component;
 
 /**
  * Chat com o agente (RF01–RF04). Cada conversa fica gravada (tabelas `conversas` e
- * `mensagens_conversa`) e aparece na lista lateral, com busca; cada usuário vê só as suas.
+ * `mensagens_conversa`) e aparece na lista lateral; cada usuário vê só as suas.
  * "Nova conversa" abre uma conversa em branco, que só é gravada na primeira pergunta.
  * Mensagens de erro do agente não são gravadas nem vão no histórico.
  * O gráfico que o agente devolve (spec JSON) fica guardado na mensagem para o painel desenhar.
@@ -26,9 +26,6 @@ class Chat extends Component
     public const MAX_LISTA = 50;
 
     public string $pergunta = '';
-
-    /** Filtra a lista lateral pelo título ou pelo texto das mensagens. */
-    public string $busca = '';
 
     #[Locked]
     public string $titulo = 'Nova conversa';
@@ -47,18 +44,11 @@ class Chat extends Component
         }
     }
 
-    /** Lista lateral: as conversas do usuário, a mais recente primeiro, filtradas pela busca. */
+    /** Lista lateral: as conversas do usuário, a mais recente primeiro. */
     #[Computed]
     public function conversas(): Collection
     {
-        $termo = mb_strtolower(mb_substr(trim($this->busca), 0, 100));
-
         return auth()->user()->conversas()
-            ->when($termo !== '', function ($q) use ($termo) {
-                $like = '%'.$termo.'%'; // % e _ digitados viram curinga: inofensivo numa busca
-                $q->where(fn ($q) => $q->whereRaw('lower(titulo) like ?', [$like])
-                    ->orWhereHas('mensagens', fn ($m) => $m->whereRaw('lower(texto) like ?', [$like])));
-            })
             ->latest('updated_at')->latest('id')
             ->limit(self::MAX_LISTA)
             ->get(['id', 'titulo']);

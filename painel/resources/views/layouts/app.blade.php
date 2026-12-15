@@ -28,27 +28,30 @@
         th, td { text-align:left; padding:.5rem .75rem; border-bottom:1px solid var(--borda); }
         .topo-chat { display:flex; justify-content:space-between; align-items:center; }
         [x-cloak] { display:none !important; }
-        main:has(.tela-chat) { max-width:1180px; }
-        .tela-chat { display:grid; grid-template-columns:16rem minmax(0, 1fr); gap:1.5rem; align-items:start; }
-        .lateral { position:sticky; top:1rem; display:grid; gap:.5rem; max-height:calc(100vh - 6rem); grid-template-rows:auto auto minmax(0, 1fr); }
-        .lateral .nova { width:100%; }
-        .lateral .busca { width:100%; }
-        .lista-conversas { list-style:none; margin:0; padding:0; overflow-y:auto; display:grid; gap:2px; align-content:start; }
-        .item-conversa { position:relative; display:flex; align-items:center; border-radius:6px; }
-        .item-conversa:hover, .item-conversa:focus-within { background:#eceef2; }
-        .item-conversa.atual { background:#e3e9f7; }
-        .item-conversa button { background:transparent; color:var(--texto); border-radius:6px; }
-        .item-conversa .abrir { flex:1; min-width:0; text-align:left; padding:.45rem .6rem; font-size:.9rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-        .item-conversa.atual .abrir { font-weight:600; }
-        .item-conversa .tres-pontos { flex:none; padding:.2rem .45rem; color:var(--suave); font-size:1.1rem; line-height:1; opacity:0; }
+        main:has(.tela-chat) { max-width:none; padding:0; }
+        .tela-chat { display:grid; grid-template-columns:17rem minmax(0, 1fr); min-height:calc(100vh - 3.6rem); }
+        .tela-chat > .chat { width:100%; max-width:860px; margin:0 auto; padding:1.5rem; }
+        .lateral { position:sticky; top:0; align-self:start; height:calc(100vh - 3.6rem); display:flex; flex-direction:column; gap:.25rem; padding:.75rem .5rem; background:#eef0f3; border-right:1px solid var(--borda); }
+        .lateral button { font:inherit; background:transparent; color:var(--texto); border-radius:8px; }
+        .lateral .nova { display:flex; align-items:center; gap:.75rem; width:100%; padding:.55rem .75rem; text-align:left; font-size:.95rem; }
+        .lateral .nova .icone { font-size:1.35rem; line-height:1; width:1.25rem; text-align:center; font-weight:300; }
+        .lateral .nova:hover { background:#e2e5ea; }
+        .titulo-lista { margin:1.25rem .75rem .35rem; font-size:.8rem; font-weight:600; color:var(--suave); }
+        .lista-conversas { list-style:none; margin:0; padding:0; overflow-y:auto; display:grid; gap:1px; align-content:start; flex:1; }
+        .item-conversa { position:relative; display:flex; align-items:center; border-radius:8px; }
+        .item-conversa:hover, .item-conversa:focus-within { background:#e2e5ea; }
+        .item-conversa.atual { background:#d9dde4; }
+        .item-conversa .abrir { flex:1; min-width:0; text-align:left; padding:.55rem .75rem; font-size:.95rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .item-conversa .tres-pontos { flex:none; padding:.25rem .55rem; margin-right:.25rem; color:var(--suave); font-size:1.15rem; line-height:1; letter-spacing:.05em; opacity:0; }
         .item-conversa:hover .tres-pontos, .item-conversa:focus-within .tres-pontos, .item-conversa.atual .tres-pontos, .tres-pontos[aria-expanded=true] { opacity:1; }
-        .menu-conversa { position:absolute; right:0; top:100%; z-index:10; min-width:9rem; padding:.25rem; background:var(--cartao); border:1px solid var(--borda); border-radius:8px; box-shadow:0 6px 16px rgba(16,24,40,.12); }
-        .menu-conversa .excluir { width:100%; text-align:left; padding:.4rem .6rem; color:var(--erro); font-size:.9rem; }
+        .item-conversa .tres-pontos:hover { background:#c9ced7; color:var(--texto); }
+        .menu-conversa { position:absolute; right:.25rem; top:100%; z-index:10; min-width:9rem; padding:.25rem; background:var(--cartao); border:1px solid var(--borda); border-radius:8px; box-shadow:0 6px 16px rgba(16,24,40,.12); }
+        .menu-conversa .excluir { width:100%; text-align:left; padding:.45rem .6rem; color:var(--erro); font-size:.9rem; }
         .menu-conversa .excluir:hover { background:#fef3f2; }
-        .sem-conversas { color:var(--suave); font-size:.85rem; padding:.45rem .6rem; }
+        .sem-conversas { color:var(--suave); font-size:.85rem; padding:.45rem .75rem; }
         @media (max-width: 760px) {
-            .tela-chat { grid-template-columns:1fr; }
-            .lateral { position:static; max-height:none; }
+            .tela-chat { grid-template-columns:1fr; min-height:0; }
+            .lateral { position:static; height:auto; border-right:0; border-bottom:1px solid var(--borda); }
             .lista-conversas { max-height:12rem; }
         }
         .mensagens { display:grid; gap:.75rem; margin-bottom:1rem; }
