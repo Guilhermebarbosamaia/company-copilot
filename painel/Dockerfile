@@ -1,4 +1,4 @@
-FROM php:8.4-cli
+FROM php:8.6-cli
 
 # GD com FreeType e a fonte DejaVu: gráficos em PNG para o WhatsApp (App\Servicos\GraficoPng).
 RUN apt-get update \
