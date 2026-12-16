@@ -1,5 +1,5 @@
 # Imagem Python compartilhada: serve o agente e roda os testes de agente, conectores e evals.
-FROM python:3.13-slim
+FROM python:3.15-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
