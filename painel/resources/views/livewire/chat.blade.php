@@ -11,7 +11,7 @@
                 x-data="{ menu: false }" x-on:click.outside="menu = false" x-on:keydown.escape="menu = false">
                 <button type="button" class="abrir" title="{{ $c->titulo }}"
                         @if ($c->id === $conversaId) aria-current="true" @endif
-                        wire:click="abrir({{ $c->id }})">{{ $c->titulo }}</button>
+                        wire:click="abrir({{ $c->id }})">@if ($c->canal === 'whatsapp')<span class="canal">WhatsApp</span> @endif{{ $c->titulo }}</button>
                 <button type="button" class="tres-pontos" aria-haspopup="menu" x-bind:aria-expanded="menu"
                         aria-label="Opções da conversa “{{ $c->titulo }}”" x-on:click="menu = ! menu">⋯</button>
                 <div class="menu-conversa" role="menu" x-show="menu" x-cloak>
@@ -30,6 +30,7 @@
     <div class="topo-chat">
         <h1>{{ $titulo }}</h1>
     </div>
+    @if ($aviso) <p class="nota aviso" role="status">{{ $aviso }}</p> @endif
 
     <div class="mensagens">
         @forelse ($mensagens as $i => $m)

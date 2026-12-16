@@ -37,6 +37,10 @@ class Chat extends Component
     #[Locked]
     public array $mensagens = [];
 
+    /** Aviso no topo do chat, ex.: link ou aba antiga de uma conversa que já foi excluída. */
+    #[Locked]
+    public string $aviso = '';
+
     public function mount(): void
     {
         if ($id = request()->integer('conversa')) {
@@ -51,7 +55,7 @@ class Chat extends Component
         return auth()->user()->conversas()
             ->latest('updated_at')->latest('id')
             ->limit(self::MAX_LISTA)
-            ->get(['id', 'titulo']);
+            ->get(['id', 'titulo', 'canal']);
     }
 
     public function enviar(ClienteAgente $agente): void
@@ -61,6 +65,7 @@ class Chat extends Component
             'pergunta.max' => 'A pergunta pode ter até 2000 caracteres.',
         ]);
 
+        $this->aviso = '';
         $pergunta = trim($this->pergunta);
         // Só perguntas e respostas de verdade vão como histórico; mensagens de erro ficam de fora.
         $historico = collect($this->mensagens)
@@ -95,10 +100,22 @@ class Chat extends Component
         unset($this->conversas);
     }
 
+    /**
+     * Conversa que não existe (excluída, ou de outro usuário) não dá erro: abre uma conversa
+     * nova com aviso. A mesma resposta nos dois casos, para não revelar conversas alheias.
+     */
     public function abrir(int $id): void
     {
-        $conversa = auth()->user()->conversas()->with('mensagens')->findOrFail($id);
+        $conversa = auth()->user()->conversas()->with('mensagens')->find($id);
+        if (! $conversa) {
+            $this->novaConversa();
+            $this->aviso = 'Essa conversa não existe mais. Ela pode ter sido excluída.';
+            unset($this->conversas);
 
+            return;
+        }
+
+        $this->aviso = '';
         $this->conversaId = $conversa->id;
         $this->titulo = $conversa->titulo;
         $this->mensagens = $conversa->mensagens->map->paraChat()->all();
@@ -108,13 +125,14 @@ class Chat extends Component
 
     public function novaConversa(): void
     {
-        $this->reset('conversaId', 'titulo', 'mensagens', 'pergunta');
+        $this->reset('conversaId', 'titulo', 'mensagens', 'pergunta', 'aviso');
         $this->resetErrorBag();
     }
 
     public function apagar(int $id): void
     {
-        auth()->user()->conversas()->findOrFail($id)->delete();
+        // Já excluída (ex.: em outra aba) ou de outro usuário: nada a apagar, só atualiza a lista.
+        auth()->user()->conversas()->find($id)?->delete();
 
         if ($this->conversaId === $id) {
             $this->novaConversa();

@@ -5,7 +5,7 @@ Mudar este arquivo é decisão do dono do projeto: o hook `proteger_meta.py` ped
 
 ## Em uma frase
 
-O comerciante (dono e equipe) entra no painel, pergunta em português sobre a loja e recebe a resposta certa, com gráfico quando ajuda, e acompanha vendas, estoque e produtos num dashboard, com os dados chegando sozinhos da planilha ou do ERP.
+O comerciante (dono e equipe) entra no painel ou manda mensagem no WhatsApp, pergunta em português sobre a loja e recebe a resposta certa, com gráfico quando ajuda, e acompanha vendas, estoque e produtos num dashboard, com os dados chegando sozinhos da planilha ou do ERP.
 
 ## Itens
 
@@ -22,6 +22,7 @@ O comerciante (dono e equipe) entra no painel, pergunta em português sobre a lo
 | M9 | Dashboard de produtos (mais e menos vendidos, margem) | `painel/tests/Feature/DashboardProdutosTest.php`, `painel/tests/Feature/DashboardProdutosVazioTest.php` | feito |
 | M10 | Recebe os dados da planilha, com sincronização periódica | `conectores/tests/test_planilha.py`, `conectores/tests/test_sincronizador.py` | feito |
 | M11 | Recebe os dados do ERP do cliente | | pendente #23 |
+| M12 | Responde pelo WhatsApp: quem o dono cadastra pergunta pelo número da loja e recebe texto e gráfico como imagem | `painel/tests/Feature/WhatsAppTest.php`, `painel/tests/Unit/WhatsAppFormatoTest.php`, `painel/tests/Feature/UsuariosTest.php` | feito |
 
 "evals" quer dizer: os casos de `evals/dataset.json` com esse `meta` passam com acerto ≥ 90% em `make evals ARGS="--meta Mx"`.
 
@@ -35,6 +36,6 @@ O comerciante (dono e equipe) entra no painel, pergunta em português sobre a lo
 ## E mais… (a decidir juntos)
 
 - Alertas sem precisar perguntar (estoque acabando, queda de vendas)?
-- Perguntar pelo WhatsApp, além do painel?
+- Resumo automático no WhatsApp toda manhã?
 - Metas de venda por vendedor ou por mês?
 - Respostas sobre o financeiro do ERP (contas a receber, notas)?

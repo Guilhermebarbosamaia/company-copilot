@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\WebhookWhatsApp;
 use App\Livewire\Chat;
 use App\Livewire\Dashboard;
 use App\Livewire\Login;
@@ -9,6 +10,10 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/chat');
+
+// Webhook da Meta (WhatsApp): público, mas o POST só aceita corpo assinado com o segredo do app.
+Route::get('/whatsapp/webhook', [WebhookWhatsApp::class, 'verificar']);
+Route::post('/whatsapp/webhook', [WebhookWhatsApp::class, 'receber'])->middleware('throttle:600,1');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', Login::class)->name('login');
