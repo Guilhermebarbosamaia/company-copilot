@@ -84,7 +84,8 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       SESSION_DRIVER: file
       CACHE_STORE: file
-      QUEUE_CONNECTION: sync
+      # Fila no banco (tabela jobs): o webhook do WhatsApp responde na hora e o serviço "fila" chama o agente.
+      QUEUE_CONNECTION: database
       AGENTE_URL: http://agente:8001
       AGENTE_TOKEN: ${AGENTE_TOKEN}
       # Dashboard: lê as tabelas de negócio com o papel só leitura (o mesmo do agente).
@@ -92,6 +93,10 @@ services:
       NEGOCIO_DB_USERNAME: copilot_agente
       NEGOCIO_DB_PASSWORD: ${AGENTE_DB_PASSWORD:-}
       FUSO_CLIENTE: ${FUSO_CLIENTE:-America/Sao_Paulo}
+      WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
+      WHATSAPP_NUMERO_ID: ${WHATSAPP_NUMERO_ID:-}
+      WHATSAPP_SEGREDO_APP: ${WHATSAPP_SEGREDO_APP:-}
+      WHATSAPP_TOKEN_VERIFICACAO: ${WHATSAPP_TOKEN_VERIFICACAO:-}
     volumes:
       - ./painel:/app
       # Só para os testes do dashboard montarem um banco temporário com as migrations e a semente.
@@ -109,6 +114,37 @@ services:
       postgres:
         condition: service_healthy
       agente:
+        condition: service_healthy
+
+  # Fila do painel: responde as mensagens do WhatsApp (pergunta ao agente e envia pela API da Meta).
+  # Mesma imagem e configuração do painel; quem cria as tabelas é o painel, por isso PAINEL_MIGRAR=0.
+  fila:
+    build: ./painel
+    user: "${UID:-1000}:${GID:-1000}"
+    command: ["php", "artisan", "queue:work", "--tries=1", "--timeout=180", "--sleep=1"]
+    environment:
+      PAINEL_MIGRAR: 0
+      APP_ENV: ${APP_ENV:-local}
+      APP_DEBUG: ${APP_DEBUG:-true}
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_DATABASE: ${DB_DATABASE}
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      CACHE_STORE: file
+      QUEUE_CONNECTION: database
+      AGENTE_URL: http://agente:8001
+      AGENTE_TOKEN: ${AGENTE_TOKEN}
+      FUSO_CLIENTE: ${FUSO_CLIENTE:-America/Sao_Paulo}
+      WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
+      WHATSAPP_NUMERO_ID: ${WHATSAPP_NUMERO_ID:-}
+      WHATSAPP_SEGREDO_APP: ${WHATSAPP_SEGREDO_APP:-}
+      WHATSAPP_TOKEN_VERIFICACAO: ${WHATSAPP_TOKEN_VERIFICACAO:-}
+    volumes:
+      - ./painel:/app
+    depends_on:
+      painel:
         condition: service_healthy
 
 volumes:

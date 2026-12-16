@@ -1,8 +1,10 @@
 FROM php:8.4-cli
 
+# GD com FreeType e a fonte DejaVu: gráficos em PNG para o WhatsApp (App\Servicos\GraficoPng).
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libpq-dev unzip git curl \
-    && docker-php-ext-install pdo_pgsql \
+    && apt-get install -y --no-install-recommends libpq-dev unzip git curl libpng-dev libfreetype6-dev fonts-dejavu-core \
+    && docker-php-ext-configure gd --with-freetype \
+    && docker-php-ext-install pdo_pgsql gd \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer

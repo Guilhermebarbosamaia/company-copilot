@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Enums\Papel;
 use App\Models\User;
+use App\Servicos\WhatsApp\Telefone;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -24,6 +25,9 @@ class Usuarios extends Component
 
     public string $papel = 'equipe';
 
+    /** Telefone do WhatsApp (opcional): quem tem telefone cadastrado pode perguntar pelo WhatsApp. */
+    public string $whatsapp = '';
+
     public function mount(): void
     {
         Gate::authorize('gerenciar-usuarios');
@@ -39,15 +43,20 @@ class Usuarios extends Component
             'senha' => ['required', Password::min(8)],
             'papel' => ['required', Rule::enum(Papel::class)],
         ]);
+        $telefone = $this->telefoneValido($this->whatsapp, 'whatsapp');
+        if ($telefone === false) {
+            return;
+        }
 
         User::create([
             'name' => $dados['nome'],
             'email' => $dados['email'],
             'password' => $dados['senha'],
             'papel' => $dados['papel'],
+            'whatsapp' => $telefone,
         ]);
 
-        $this->reset('nome', 'email', 'senha', 'papel');
+        $this->reset('nome', 'email', 'senha', 'papel', 'whatsapp');
         session()->flash('aviso', 'Usuário criado.');
     }
 
@@ -64,6 +73,42 @@ class Usuarios extends Component
         }
 
         $usuario->update(['papel' => $novo]);
+    }
+
+    public function salvarWhatsapp(int $id, string $valor): void
+    {
+        Gate::authorize('gerenciar-usuarios');
+        $usuario = User::findOrFail($id);
+        $telefone = $this->telefoneValido($valor, 'lista', $usuario->id);
+        if ($telefone === false) {
+            return;
+        }
+
+        $usuario->update(['whatsapp' => $telefone]);
+        session()->flash('aviso', $telefone ? "WhatsApp de {$usuario->name} salvo." : "WhatsApp de {$usuario->name} removido.");
+    }
+
+    /** Telefone normalizado, null se vazio, false (com erro no campo) se inválido ou de outro usuário. */
+    private function telefoneValido(string $valor, string $campo, ?int $ignorar = null): string|null|false
+    {
+        if (trim($valor) === '') {
+            return null;
+        }
+        $telefone = Telefone::normalizar($valor);
+        if ($telefone === null) {
+            $this->addError($campo, 'Telefone inválido. Use DDD e número, ex.: (11) 98765-4321.');
+
+            return false;
+        }
+        $outro = User::whereIn('whatsapp', Telefone::variantes($telefone))
+            ->when($ignorar, fn ($q) => $q->whereKeyNot($ignorar))->first();
+        if ($outro) {
+            $this->addError($campo, "Este WhatsApp já é de {$outro->name}.");
+
+            return false;
+        }
+
+        return $telefone;
     }
 
     public function remover(int $id): void

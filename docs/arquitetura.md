@@ -18,7 +18,9 @@ Fonte do cliente (planilha CSV/Excel, ...)
         │
         ├──► Dashboard (painel/) ── SQL direto, sem IA
         │
-        └──► Chat (painel/) ── POST /chat ──► agente/
+        ├──► Chat (painel/) ── POST /chat ──► agente/
+        │                                        ▲
+        └──► WhatsApp ── webhook (painel/) ── fila ┘
                                                  │
                                                  ├─ ferramentas prontas
                                                  └─ text-to-SQL só leitura (fallback)
@@ -38,6 +40,13 @@ Fonte do cliente (planilha CSV/Excel, ...)
   - Filtro de vendas: este mês, mês passado, últimos 7/30 dias ou intervalo (até 366 dias). Comparação (`Periodo::anterior`): meses inteiros com os mesmos meses antes; período que começa no dia 1 de um mês, com os mesmos dias do mês anterior; o resto, com o mesmo número de dias imediatamente antes.
   - Conexão `negocio` (`config/database.php`): login `copilot_agente` (o papel só leitura do agente), transação só leitura, limite de 5 s e fuso `FUSO_CLIENTE`.
   - Gráficos com o mesmo `GraficoChartJs` e o componente `<x-grafico>` do chat.
+- WhatsApp (RF08, M12): um número por cliente, todos na conta Meta do Company Copilot; a Meta chama o webhook do painel daquele cliente.
+  - `GET /whatsapp/webhook` responde a verificação da Meta (`WHATSAPP_TOKEN_VERIFICACAO`); `POST /whatsapp/webhook` só aceita corpo assinado com o segredo do app (`X-Hub-Signature-256`, `WHATSAPP_SEGREDO_APP`), fora do CSRF (`App\Http\Controllers\WebhookWhatsApp`).
+  - O webhook responde 200 na hora e põe cada mensagem na fila (tabela `jobs`, serviço `fila` do Compose). O id da mensagem fica em `whatsapp_recebidas`: reenvio da Meta não gera segunda resposta.
+  - `App\Jobs\ResponderWhatsApp`: acha o usuário pelo telefone (`users.whatsapp`, cadastrado pelo dono em `/usuarios`; celular com ou sem o nono dígito), pergunta ao agente com o histórico e responde pela Cloud API (`App\Servicos\WhatsApp\ApiWhatsApp`). Número não cadastrado não recebe resposta (cada mensagem enviada tem custo). Só texto: áudio e imagem recebem um aviso.
+  - A conversa é gravada como as do chat, com `conversas.canal = whatsapp`, e aparece marcada na lista lateral. Mensagens com menos de 12 h de intervalo continuam a mesma conversa.
+  - Resposta: markdown convertido para a formatação do WhatsApp, com avisos e fonte (`FormatadorWhatsApp`). Com gráfico, o painel desenha um PNG da mesma spec (`App\Servicos\GraficoPng`, GD + fonte DejaVu) e manda como imagem, com o texto na legenda quando cabe (1.024 caracteres).
+  - Só responde a quem escreveu (janela de 24 h da Meta); mensagens iniciadas pelo painel (resumo da manhã) ficam para depois, porque exigem modelo aprovado pela Meta.
 - Renderiza gráficos com Chart.js (a partir da spec do agente).
 - Não agenda a sincronização dos conectores: isso é do serviço `sincronizador`. O dashboard (issue #12) pode mostrar a última sincronização a partir da tabela `sincronizacoes`.
 - **Não chama a Claude API**; fala só com o agente.
@@ -120,3 +129,4 @@ Toda chamada ao Claude usa cache de prompt (`ephemeral`, 5 min, renovado a cada 
 
 ## Hospedagem (MVP)
 - Por cliente: um servidor (VPS ou servidor do próprio cliente) com Docker Compose rodando núcleo + configuração do cliente.
+- Com WhatsApp, o painel precisa de um endereço HTTPS público para o webhook da Meta (`https://<domínio>/whatsapp/webhook`).

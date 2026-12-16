@@ -3,7 +3,7 @@
 ## Produto
 Agente de IA vendido como serviço (implantação + assinatura mensal). O dono da empresa e a equipe perguntam sobre **produtos, vendas e estoque** em linguagem natural e recebem respostas, gráficos e um dashboard.
 
-**Interface do MVP:** painel web com chat embutido. WhatsApp e alertas ficam para a v2.
+**Interface:** painel web com chat embutido e WhatsApp (um número por cliente). Alertas e resumo automático ficam para a v2.
 
 ## Requisitos funcionais
 
@@ -16,6 +16,7 @@ Agente de IA vendido como serviço (implantação + assinatura mensal). O dono d
 | RF05 | Dashboard fixo | Vendas, produtos vendidos, estoque; filtro por período |
 | RF06 | Integração por conectores | Conectores intercambiáveis convertem a fonte do cliente para o modelo de dados padrão, com sincronização periódica. **MVP: conector de planilha (CSV/Excel)** |
 | RF07 | Usuários e permissões | Cada usuário vê só o que pode |
+| RF08 | Perguntas pelo WhatsApp | Quem o dono cadastra pergunta pelo número da loja; resposta em texto e gráfico como imagem |
 
 ## Fora do escopo
 - **Alterar dados** — o agente é só leitura.

@@ -42,4 +42,14 @@ return [
         'timeout' => (int) env('AGENTE_TIMEOUT', 120),
     ],
 
+    // WhatsApp Cloud API (Meta): um número por cliente. O webhook é POST /whatsapp/webhook.
+    'whatsapp' => [
+        'token' => env('WHATSAPP_TOKEN'),                    // token de acesso do app (usuário do sistema)
+        'numero_id' => env('WHATSAPP_NUMERO_ID'),            // phone_number_id do número deste cliente
+        'segredo_app' => env('WHATSAPP_SEGREDO_APP'),        // app secret: confere a assinatura do webhook
+        'token_verificacao' => env('WHATSAPP_TOKEN_VERIFICACAO'), // o mesmo digitado no painel da Meta
+        'versao' => env('WHATSAPP_VERSAO_API', 'v23.0'),
+        'url' => env('WHATSAPP_URL_API', 'https://graph.facebook.com'),
+    ],
+
 ];

@@ -14,6 +14,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->redirectGuestsTo('/login');
         $middleware->redirectUsersTo('/chat');
+        // A Meta não manda token CSRF; o webhook confere a assinatura X-Hub-Signature-256.
+        $middleware->validateCsrfTokens(except: ['whatsapp/webhook']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

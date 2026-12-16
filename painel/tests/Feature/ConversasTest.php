@@ -204,11 +204,55 @@ class ConversasTest extends TestCase
         $this->conversaDe($this->ana, 'Da Ana');
 
         Livewire::test(Chat::class)->assertSee('Da Ana')->assertDontSee('Segredo do Bruno');
-        $this->get('/chat?conversa='.$doBruno->id)->assertNotFound();
+        // Conversa alheia recebe a mesma resposta que uma excluída: não revela nem o conteúdo nem que ela existe.
+        $this->get('/chat?conversa='.$doBruno->id)->assertOk()
+            ->assertSee('Essa conversa não existe mais')->assertDontSee('Segredo do Bruno')->assertDontSee('margem da loja 2');
 
-        Livewire::test(Chat::class)->call('abrir', $doBruno->id)->assertStatus(404)->assertDontSee('margem da loja 2');
-        Livewire::test(Chat::class)->call('apagar', $doBruno->id)->assertStatus(404);
+        Livewire::test(Chat::class)->call('abrir', $doBruno->id)
+            ->assertSet('conversaId', null)->assertSet('mensagens', [])->assertDontSee('margem da loja 2');
+        Livewire::test(Chat::class)->call('apagar', $doBruno->id)->assertOk();
         $this->assertModelExists($doBruno);
+        $this->assertSame(1, $doBruno->mensagens()->count());
+    }
+
+    public function test_link_de_conversa_excluida_abre_conversa_nova_com_aviso(): void
+    {
+        $c = $this->conversaDe($this->ana, 'Antiga', [['usuario', 'oi']]);
+        $id = $c->id;
+        $c->delete();
+
+        $this->get('/chat?conversa='.$id)->assertOk()
+            ->assertSee('Essa conversa não existe mais')->assertSeeHtml('<h1>Nova conversa</h1>');
+    }
+
+    public function test_aba_antiga_que_clica_em_conversa_excluida_recebe_aviso_e_lista_atualizada(): void
+    {
+        $c = $this->conversaDe($this->ana, 'Apagada em outra aba', [['usuario', 'oi']]);
+        $fica = $this->conversaDe($this->ana, 'Fica');
+
+        $chat = Livewire::test(Chat::class)->assertSee('Apagada em outra aba');
+        $c->delete();
+
+        $chat->call('abrir', $c->id)
+            ->assertSet('conversaId', null)
+            ->assertSee('Essa conversa não existe mais')
+            ->assertDontSee('Apagada em outra aba')->assertSee('Fica');
+
+        $chat->call('abrir', $fica->id)->assertDontSee('Essa conversa não existe mais');
+    }
+
+    public function test_excluir_conversa_ja_excluida_nao_da_erro(): void
+    {
+        $c = $this->conversaDe($this->ana, 'Duas vezes');
+        $chat = Livewire::test(Chat::class)->call('abrir', $c->id);
+        $c->delete();
+
+        $chat->call('apagar', $c->id)->assertOk()->assertSet('conversaId', null)->assertDontSee('Duas vezes');
+    }
+
+    public function test_tres_pontos_ficam_visiveis_em_tela_de_toque(): void
+    {
+        $this->get('/chat')->assertSeeHtml('@media (hover: none) { .item-conversa .tres-pontos { opacity:1; } }');
     }
 
     public function test_conversa_some_quando_o_usuario_e_apagado(): void

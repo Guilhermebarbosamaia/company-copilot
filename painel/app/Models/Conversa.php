@@ -8,8 +8,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
-/** Uma conversa do chat, de um usuário. Vira uma aba no chat. */
-#[Fillable(['titulo'])]
+/** Uma conversa de um usuário, no chat do painel ou no WhatsApp (`canal`). Aparece na lista lateral do chat. */
+#[Fillable(['titulo', 'canal'])]
 class Conversa extends Model
 {
     public const TITULO_MAX = 60;
