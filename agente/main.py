@@ -10,8 +10,11 @@ from dataclasses import asdict
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
-from agente import telemetria
+from agente import seguranca, telemetria
 from agente.chat import Agente, ErroAgente
+
+# Em produção, não sobe com senha ou token de exemplo (o uvicorn para com o erro).
+seguranca.conferir()
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 telemetria.configurar()

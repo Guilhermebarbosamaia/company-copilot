@@ -1,0 +1,36 @@
+# Dependabot: abre PRs quando uma dependência tem versão nova ou falha de segurança conhecida.
+# Semanal e agrupado por ecossistema para não encher de PRs; cada PR passa pelo `verify` do CI.
+# Alertas de segurança também precisam estar ligados em Settings > Code security.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directories: ["/", "/agente", "/conectores"]
+    schedule: { interval: weekly, day: monday }
+    groups:
+      python: { patterns: ["*"] }
+
+  - package-ecosystem: composer
+    directory: /painel
+    schedule: { interval: weekly, day: monday }
+    groups:
+      composer: { patterns: ["*"] }
+
+  - package-ecosystem: npm
+    directory: /painel
+    schedule: { interval: weekly, day: monday }
+    groups:
+      npm: { patterns: ["*"] }
+
+  - package-ecosystem: docker
+    directories: ["/agente", "/painel"]
+    schedule: { interval: weekly, day: monday }
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: { interval: weekly, day: monday }
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    groups:
+      actions: { patterns: ["*"] }
