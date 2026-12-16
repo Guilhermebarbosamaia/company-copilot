@@ -19,6 +19,8 @@ services:
       dockerfile: agente/Dockerfile
     user: "${UID:-1000}:${GID:-1000}"
     environment:
+      # production: o agente não sobe com senha ou token de exemplo (agente/seguranca.py).
+      APP_ENV: ${APP_ENV:-local}
       AGENTE_TOKEN: ${AGENTE_TOKEN}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       # O agente lê o banco com o papel só leitura (login ativado por `make migrar`).
