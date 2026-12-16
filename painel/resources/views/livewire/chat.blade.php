@@ -1,9 +1,34 @@
+<div class="tela-chat">
+<aside class="lateral" aria-label="Conversas">
+    <button type="button" class="nova" wire:click="novaConversa">
+        <span class="icone" aria-hidden="true">+</span> Nova conversa
+    </button>
+
+    <h2 class="titulo-lista">Conversas</h2>
+    <ul class="lista-conversas">
+        @forelse ($this->conversas as $c)
+            <li class="item-conversa {{ $c->id === $conversaId ? 'atual' : '' }}" wire:key="conversa-{{ $c->id }}"
+                x-data="{ menu: false }" x-on:click.outside="menu = false" x-on:keydown.escape="menu = false">
+                <button type="button" class="abrir" title="{{ $c->titulo }}"
+                        @if ($c->id === $conversaId) aria-current="true" @endif
+                        wire:click="abrir({{ $c->id }})">{{ $c->titulo }}</button>
+                <button type="button" class="tres-pontos" aria-haspopup="menu" x-bind:aria-expanded="menu"
+                        aria-label="Opções da conversa “{{ $c->titulo }}”" x-on:click="menu = ! menu">⋯</button>
+                <div class="menu-conversa" role="menu" x-show="menu" x-cloak>
+                    <button type="button" role="menuitem" class="excluir"
+                            wire:click="apagar({{ $c->id }})"
+                            wire:confirm="Excluir esta conversa? Ela some do histórico e não dá para recuperar.">Excluir</button>
+                </div>
+            </li>
+        @empty
+            <li class="sem-conversas">Suas conversas aparecem aqui.</li>
+        @endforelse
+    </ul>
+</aside>
+
 <div class="chat">
     <div class="topo-chat">
-        <h1>Chat</h1>
-        @if ($mensagens)
-            <button class="secundario" wire:click="novaConversa">Nova conversa</button>
-        @endif
+        <h1>{{ $titulo }}</h1>
     </div>
 
     <div class="mensagens">
@@ -56,4 +81,5 @@
         <button type="submit" wire:loading.attr="disabled" wire:target="enviar">Enviar</button>
     </form>
     @error('pergunta') <p class="erro">{{ $message }}</p> @enderror
+</div>
 </div>

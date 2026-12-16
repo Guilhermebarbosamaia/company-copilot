@@ -33,6 +33,11 @@ class User extends Authenticatable
         ];
     }
 
+    public function conversas(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Conversa::class);
+    }
+
     public function eDono(): bool
     {
         return $this->papel === Papel::Dono;
