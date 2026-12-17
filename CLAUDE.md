@@ -23,6 +23,7 @@ Agente de IA vendido como serviço: o dono da empresa e a equipe perguntam sobre
 - Sincronização periódica: serviço `sincronizador` do Compose (lê `SINC_PASTA_HOST` a cada `SINC_INTERVALO_MINUTOS`; uma rodada manual: `docker compose exec sincronizador python -m conectores.sincronizador --uma-vez`)
 - Importar planilhas: `python -m conectores.planilha <pasta-ou-arquivo> [--mapeamento clientes/<nome>/mapeamento.json]` (com DATABASE_URL); planilhas com erros de propósito: `make importar-exemplo`
 - Dados de demonstração (loja fictícia, 6 meses até hoje, para vídeo e apresentação): `make demo` (gera e importa no banco) ou `make demo-planilhas` (só gera as planilhas em `./dados`, a mesma pasta que o sincronizador lê por padrão: ele as importa na rodada seguinte); gerador em `conectores/demo.py`
+- Supermercado de demonstração (14 meses, ruptura, validade, margem, caixas e operadores) num banco próprio: `make demo-supermercado` (cria `supermercado_demo`, migra e importa); para usar no painel e no agente, ver `clientes/supermercado-demo/LEIAME.md`
 - Banco: `make verify` já roda; fora do Docker, `DATABASE_URL=... pytest tests/db` (usuário que cria bancos e papéis; usa bancos temporários)
 - Hooks e estrutura (no host): `pytest tests/hooks tests/estrutura`
 

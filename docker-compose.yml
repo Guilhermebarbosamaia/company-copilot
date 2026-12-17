@@ -40,6 +40,8 @@ services:
       - ./db:/app/db:ro
       - ./tests/db:/app/tests/db:ro
       - ./fixtures:/app/fixtures:ro
+      # Personalizações de cliente (ex.: AGENTE_PROMPT_CLIENTE=clientes/<nome>/prompt.md).
+      - ./clientes:/app/clientes:ro
       - ./pyproject.toml:/app/pyproject.toml:ro
     # Sem "ports": o agente só é acessível pela rede interna do compose.
     expose:
