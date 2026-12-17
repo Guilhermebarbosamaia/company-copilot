@@ -255,6 +255,15 @@ class ConversasTest extends TestCase
         $this->get('/chat')->assertSeeHtml('@media (hover: none) { .item-conversa .tres-pontos { opacity:1; } }');
     }
 
+    /** Sem coluna travada, um título longo alarga a lista e empurra o "⋯" para fora da lateral. */
+    public function test_titulo_longo_nao_empurra_os_tres_pontos_para_fora_da_lateral(): void
+    {
+        $this->get('/chat')
+            ->assertSeeHtml('grid-template-columns:minmax(0, 1fr); gap:1px')
+            ->assertSeeHtml('.tela-chat { grid-template-columns:minmax(0, 1fr); min-height:0; }')
+            ->assertDontSeeHtml('.tela-chat { grid-template-columns:1fr;');
+    }
+
     public function test_conversa_some_quando_o_usuario_e_apagado(): void
     {
         $c = $this->conversaDe($this->ana, 'Qualquer', [['usuario', 'oi']]);
