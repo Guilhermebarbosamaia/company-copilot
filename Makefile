@@ -14,7 +14,7 @@ endif
 export DATABASE_URL = postgresql://$(DB_USERNAME):$(DB_PASSWORD)@postgres:5432/$(DB_DATABASE)
 export AGENTE_DB_PASSWORD CONECTOR_DB_PASSWORD
 
-.PHONY: up migrar importar-exemplo demo demo-planilhas evals verify testes-host
+.PHONY: up migrar importar-exemplo demo demo-planilhas demo-supermercado evals verify testes-host
 
 up:
 	$(COMPOSE) up -d --build --wait
@@ -35,6 +35,12 @@ demo: up
 
 demo-planilhas:
 	$(COMPOSE) run --rm -T -v "$(CURDIR)/dados:/saida" agente python -m conectores.demo --saida /saida $(DEMO_ARGS)
+
+# Supermercado fictício (14 meses até hoje) num banco próprio: cria, migra e importa. Ver clientes/supermercado-demo/LEIAME.md
+# Opções: make demo-supermercado DEMO_ARGS="--ate 2026-12-17 --cupons-por-dia 60" SUPER_BANCO=outro_nome
+SUPER_BANCO ?= supermercado_demo
+demo-supermercado: up
+	$(COMPOSE) exec -T -e DATABASE_URL -e AGENTE_DB_PASSWORD -e CONECTOR_DB_PASSWORD agente python -m conectores.demo_supermercado --saida /tmp/supermercado --banco $(SUPER_BANCO) $(DEMO_ARGS)
 
 # Evals: chamam a API do Claude DE VERDADE (custo). Usam ANTHROPIC_API_KEY do .env e um banco temporário.
 # Exemplos: make evals | make evals ARGS="--modelo claude-sonnet-5-5" | make evals ARGS="--casos data_ontem,sem_vendas"
