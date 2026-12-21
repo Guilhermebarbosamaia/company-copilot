@@ -63,6 +63,7 @@ Fonte do cliente (planilha CSV/Excel, ...)
 - Conexão em `agente/banco.py`: papel `copilot_agente`, transação só leitura, `statement_timeout` de 5 s.
 - **Text-to-SQL como fallback**, com:
   - papel de banco `copilot_agente` (só SELECT, transação só leitura);
+  - segunda barreira em `agente/ferramentas/sql_livre.py`: um parser (`sqlglot`) só aceita um único `SELECT`/`WITH ... SELECT` e recusa escrita em qualquer nível, `SELECT INTO`, `FOR UPDATE`, comentários e funções perigosas; o conteúdo de textos entre aspas não conta;
   - `LIMIT` e timeout obrigatórios.
 - Perguntas frequentes que caem no fallback viram ferramentas novas.
 - Nunca escreve, altera ou apaga dados.
