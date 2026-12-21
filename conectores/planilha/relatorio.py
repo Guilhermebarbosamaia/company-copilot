@@ -18,6 +18,7 @@ class ResultadoArquivo:
     entidade: str
     inseridas: int = 0
     atualizadas: int = 0
+    somadas: int = 0  # linhas que repetiam um item e foram somadas a ele
     rejeicoes: list[Rejeicao] = field(default_factory=list)
     avisos: list[str] = field(default_factory=list)
 
@@ -49,6 +50,8 @@ class Relatorio:
             linhas.append(
                 f"{a.arquivo} ({a.entidade}): {a.inseridas} inseridas, "
                 f"{a.atualizadas} atualizadas, {len(a.rejeicoes)} rejeitadas"
+                + (f", {a.somadas} {'linha repetida somada' if a.somadas == 1 else 'linhas repetidas somadas'}"
+                   if a.somadas else "")
             )
             for r in a.rejeicoes:
                 linhas.append(f"  linha {r.linha}: {r.motivo}")

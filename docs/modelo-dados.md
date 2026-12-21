@@ -14,7 +14,7 @@ Núcleo do MVP. **Um banco por cliente** (sem `tenant_id`). Toda tabela tem uma 
 | `vendedores` | `codigo`, `nome` |
 | `sincronizacoes` | registro do conector: `conector`, `origem`, `iniciada_em`, `terminada_em`, `verificada_em`, `assinatura`, `status` (`ok`, `com_rejeicoes`, `erro`), `inseridas`, `atualizadas`, `rejeitadas`, `detalhes` |
 
-Todas também têm `id` e `extras`. Códigos são únicos (`produtos.codigo`, `clientes.codigo`, `vendedores.codigo`, `vendas.numero`), um produto aparece uma vez por venda (`itens_venda`: venda + produto) e as relações são chaves estrangeiras.
+Todas também têm `id` e `extras`. Códigos são únicos (`produtos.codigo`, `clientes.codigo`, `vendedores.codigo`, `vendas.numero`), um produto aparece uma vez por venda (`itens_venda`: venda + produto; se a planilha repetir o produto na mesma venda, o conector soma as linhas e `preco_unitario` vira a média ponderada) e as relações são chaves estrangeiras.
 
 ## Obrigatórios × opcionais
 - **Obrigatórios:** código, nome, data, quantidade, valor.

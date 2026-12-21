@@ -75,6 +75,7 @@ Fonte do cliente (planilha CSV/Excel, ...)
   - mapeamento configurável de nomes de arquivo e colunas (JSON, em `clientes/<nome>/`); colunas não mapeadas vão para `extras`;
   - relações por código (cliente, vendedor, venda, produto) convertidas em ids;
   - upsert pela chave natural: reimportar atualiza em vez de duplicar; célula vazia não apaga valor existente;
+  - o mesmo produto em várias linhas da mesma venda vira um item só, com quantidade, valor, desconto e acréscimo somados; o relatório diz quantas linhas foram somadas. Entre arquivos diferentes não soma (exportações sobrepostas dobrariam a venda): vale o último, com aviso;
   - linha inválida é rejeitada sem derrubar o resto; o relatório lista inseridas, atualizadas e rejeitadas (linha e motivo);
   - formato dos números decidido por coluna, olhando todos os valores: brasileiro (`1.234,56`) ou americano (`1,234.56`). Só valores ambíguos (`1.234`): assume o brasileiro e registra um aviso (em `sincronizacoes.detalhes` e no log). Indícios dos dois formatos na mesma coluna: o arquivo inteiro é rejeitado. Números nativos do Excel entram como estão;
   - datas em `dd/mm/aaaa`, no fuso do cliente (padrão America/Sao_Paulo);
