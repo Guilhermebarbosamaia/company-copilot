@@ -1,0 +1,16 @@
+{
+  "descricao": "Regra do período comparativo. Lido pelos testes do agente (agente/tests/test_periodos.py) e do painel (painel/tests/Unit/PeriodoTest.php): os dois lados têm que devolver as mesmas datas.",
+  "este_mes": [
+    {"caso": "mês até hoje", "hoje": "2026-12-21", "atual": ["2026-12-01", "2026-12-21"], "anterior": ["2026-11-01", "2026-11-21"]},
+    {"caso": "dia 31, mês anterior mais curto", "hoje": "2027-03-31", "atual": ["2027-03-01", "2027-03-31"], "anterior": ["2027-02-01", "2027-02-28"]},
+    {"caso": "último dia de fevereiro bissexto", "hoje": "2028-02-29", "atual": ["2028-02-01", "2028-02-29"], "anterior": ["2028-01-01", "2028-01-29"]},
+    {"caso": "dia 31, mês anterior de 30 dias", "hoje": "2027-05-31", "atual": ["2027-05-01", "2027-05-31"], "anterior": ["2027-04-01", "2027-04-30"]},
+    {"caso": "primeiro dia do ano", "hoje": "2027-01-01", "atual": ["2027-01-01", "2027-01-01"], "anterior": ["2026-12-01", "2026-12-01"]}
+  ],
+  "outros_periodos": [
+    {"caso": "fevereiro já fechado compara com janeiro inteiro", "hoje": "2028-03-05", "atual": ["2028-02-01", "2028-02-29"], "anterior": ["2028-01-01", "2028-01-31"]},
+    {"caso": "trimestre que termina hoje compara com o trimestre anterior", "hoje": "2027-03-31", "atual": ["2027-01-01", "2027-03-31"], "anterior": ["2026-10-01", "2026-12-31"]},
+    {"caso": "começo de um mês passado compara com os mesmos dias do mês antes", "hoje": "2027-01-05", "atual": ["2026-12-01", "2026-12-10"], "anterior": ["2026-11-01", "2026-11-10"]},
+    {"caso": "últimos 7 dias comparam com os 7 dias antes", "hoje": "2027-01-05", "atual": ["2026-12-30", "2027-01-05"], "anterior": ["2026-12-23", "2026-12-29"]}
+  ]
+}

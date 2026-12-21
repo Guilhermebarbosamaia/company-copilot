@@ -47,6 +47,20 @@ def carregar_casos(caminho: Path = DATASET, ids: list[str] | None = None, metas:
     return casos
 
 
+def agrupar_por_semente(casos: list[dict]) -> list[tuple[str | None, list[dict]]]:
+    """Casos com `semente_extra` rodam em banco próprio: os dados a mais mudariam a resposta dos outros."""
+    grupos: dict[str | None, list[dict]] = {}
+    for caso in casos:
+        grupos.setdefault(caso.get("semente_extra"), []).append(caso)
+    return list(grupos.items())
+
+
+def semear_extra(url_banco: str, caso: dict) -> None:
+    if caso.get("semente_extra"):
+        with psycopg.connect(url_banco, autocommit=True) as conn:
+            conn.execute((RAIZ / caso["semente_extra"]).read_text(encoding="utf-8"))
+
+
 # Juiz fixo, independente do modelo do agente: comparar modelos exige o mesmo avaliador,
 # e um modelo não deve corrigir as próprias respostas.
 JUIZ_PADRAO = "claude-sonnet-5-5"
@@ -134,11 +148,14 @@ def main(argv: list[str] | None = None) -> int:
                            metas=args.meta.split(",") if args.meta else None)
     print(f"Evals: {len(casos)} casos | agente: {config.modelo} | juiz: {modelo_juiz}\n")
 
-    with banco_temporario(url) as url_banco:
-        with psycopg.connect(url_banco, autocommit=True) as conn:
-            conn.execute(SEMENTE.read_text(encoding="utf-8"))
-        agente = Agente(cliente, partial(conectar_leitura, url_banco), config=config)
-        resultados = rodar_casos(agente, casos, criar_juiz(cliente, modelo_juiz), ao_terminar=imprimir)
+    resultados = []
+    for _, grupo in agrupar_por_semente(casos):
+        with banco_temporario(url) as url_banco:
+            with psycopg.connect(url_banco, autocommit=True) as conn:
+                conn.execute(SEMENTE.read_text(encoding="utf-8"))
+            semear_extra(url_banco, grupo[0])
+            agente = Agente(cliente, partial(conectar_leitura, url_banco), config=config)
+            resultados += rodar_casos(agente, grupo, criar_juiz(cliente, modelo_juiz), ao_terminar=imprimir)
 
     placar = resumo(resultados)
     placar["por_meta"] = por_meta(casos, resultados)

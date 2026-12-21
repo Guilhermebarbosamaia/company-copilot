@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date
 
 from agente.ferramentas import sql_livre, vendas
 from agente.ferramentas.base import Resultado
@@ -19,6 +20,11 @@ PENDENTES = {
     "description": "Somar também vendas pendentes. Padrão: falso (só concluídas).",
 }
 
+LISTA_CORTADA = (
+    " total é a quantidade real; truncado=true significa que a lista em dados foi cortada pelo limite: "
+    "responda quantidades com total, nunca contando a lista, e diga quantos mostrou (ex.: 'mostrando 50 de 200')."
+)
+
 
 @dataclass(frozen=True)
 class Ferramenta:
@@ -26,6 +32,7 @@ class Ferramenta:
     descricao: str
     parametros: dict
     obrigatorios: tuple[str, ...] = ()
+    usa_hoje: bool = False  # recebe `hoje` de executar(); não é argumento do modelo
 
     def definicao(self, nome: str) -> dict:
         return {
@@ -46,7 +53,7 @@ FERRAMENTAS: dict[str, Ferramenta] = {
         "Ranking de produtos num período, por quantidade ou por faturamento. ordem='maiores' (padrão): "
         "os que mais venderam; use para 'o que mais vendeu', 'produtos campeões', 'top 10 do mês'. "
         "ordem='menores': os que menos venderam, incluindo produtos ativos sem nenhuma venda; use para "
-        "'o que menos vendeu', 'piores produtos', 'o que está parado'. Ignora vendas canceladas.",
+        "'o que menos vendeu', 'piores produtos', 'o que está parado'. Ignora vendas canceladas." + LISTA_CORTADA,
         {
             "ordem": {"type": "string", "enum": ["maiores", "menores"],
                       "description": "maiores (padrão) ou menores. Em menores entram produtos ativos sem venda."},
@@ -61,8 +68,8 @@ FERRAMENTAS: dict[str, Ferramenta] = {
     "faturamento": Ferramenta(
         vendas.faturamento,
         "Faturamento total, número de vendas e ticket médio de um período, dia a dia, comparado ao "
-        "período anterior (mês inteiro → mês anterior inteiro; outros períodos → mesmo número de dias "
-        "logo antes). Use para 'quanto vendi', 'faturamento da semana vs. semana passada'. "
+        "período anterior (mês até hoje → mesmos dias do mês anterior; mês já fechado → mês anterior "
+        "inteiro; outros períodos → mesmo número de dias logo antes). Use para 'quanto vendi', 'faturamento da semana vs. semana passada'. "
         "Ignora vendas canceladas.",
         {
             "inicio": {**DATA, "description": "Primeiro dia do período (AAAA-MM-DD)."},
@@ -71,18 +78,19 @@ FERRAMENTAS: dict[str, Ferramenta] = {
             "incluir_pendentes": PENDENTES,
         },
         ("inicio", "fim"),
+        usa_hoje=True,
     ),
     "estoque_baixo": Ferramenta(
         vendas.estoque_baixo,
         "Produtos ativos com estoque atual igual ou abaixo do estoque mínimo, zerados primeiro. "
-        "Use para 'o que está acabando', 'o que preciso repor'.",
+        "Use para 'o que está acabando', 'o que preciso repor', 'quantos estão com estoque baixo'." + LISTA_CORTADA,
         {"limite": {"type": "integer", "minimum": 1, "maximum": 500, "description": "Máximo de produtos. Padrão 50."}},
     ),
     "vendas_canceladas": Ferramenta(
         vendas.vendas_canceladas,
         "Vendas canceladas num período: lista, quantidade, valor perdido, taxa de cancelamento e motivo "
         "(quando o cliente registra). Pode agrupar por cliente, vendedor, canal ou produto para ver quem "
-        "mais cancela. Use para perguntas sobre cancelamentos.",
+        "mais cancela. Use para perguntas sobre cancelamentos." + LISTA_CORTADA,
         {
             "inicio": {**DATA, "description": "Primeiro dia do período (AAAA-MM-DD)."},
             "fim": {**DATA, "description": "Último dia do período, inclusive (AAAA-MM-DD)."},
@@ -96,7 +104,7 @@ FERRAMENTAS: dict[str, Ferramenta] = {
         sql_livre.consultar_sql,
         "RESERVA: executa um único SELECT nas tabelas do modelo quando nenhuma outra ferramenta responde "
         "(ex.: melhor cliente, vendas por cidade). Só leitura, resultado limitado. Considere só vendas com "
-        "status 'concluida' para faturamento. Prefira sempre as ferramentas prontas.",
+        "status 'concluida' para faturamento. Prefira sempre as ferramentas prontas." + LISTA_CORTADA,
         {
             "consulta": {"type": "string", "description": "Um único SELECT (ou WITH ... SELECT), sem ponto e vírgula."},
             "motivo": {"type": "string", "description": "Em poucas palavras, que pergunta esta consulta responde."},
@@ -118,8 +126,11 @@ def definicoes() -> list[dict]:
     return [f.definicao(nome) for nome, f in FERRAMENTAS.items()]
 
 
-def executar(conn, nome: str, argumentos: dict | None = None) -> Resultado:
-    """Executa uma ferramenta pelo nome. Argumentos desconhecidos são recusados."""
+def executar(conn, nome: str, argumentos: dict | None = None, hoje: date | None = None) -> Resultado:
+    """Executa uma ferramenta pelo nome. Argumentos desconhecidos são recusados.
+
+    hoje: a data da conversa, no fuso do cliente; vai só para as ferramentas com usa_hoje.
+    """
     if nome not in FERRAMENTAS:
         raise ValueError(f"ferramenta desconhecida: {nome!r}")
     ferramenta = FERRAMENTAS[nome]
@@ -130,4 +141,6 @@ def executar(conn, nome: str, argumentos: dict | None = None) -> Resultado:
     faltando = [p for p in ferramenta.obrigatorios if p not in argumentos]
     if faltando:
         raise ValueError(f"{nome}: faltam argumentos: {', '.join(faltando)}")
+    if ferramenta.usa_hoje:
+        argumentos["hoje"] = hoje
     return ferramenta.funcao(conn, **argumentos)

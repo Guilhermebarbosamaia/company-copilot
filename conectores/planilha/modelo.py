@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from conectores.planilha import conversao as cv
+from conectores.planilha.itens import somar_itens
 
 
 @dataclass(frozen=True)
@@ -28,6 +29,8 @@ class Entidade:
     referencias: dict[str, Referencia] = field(default_factory=dict)
     apelidos: dict[str, str] = field(default_factory=dict)  # nome de coluna alternativo -> campo
     carimbo: str | None = None  # coluna preenchida com now() quando não vier na planilha
+    # Junta as linhas do arquivo com a mesma chave de conflito; sem ela, a última linha prevalece.
+    juntar: Callable[[list[dict]], dict] | None = None
 
 
 T, D, DATA, B = cv.para_texto, cv.para_decimal, cv.para_data, cv.para_booleano
@@ -83,6 +86,7 @@ ENTIDADES: dict[str, Entidade] = {
             "produto_codigo": Referencia("produto_id", "produtos", "codigo", "produto"),
         },
         apelidos={"venda": "venda_numero", "numero_venda": "venda_numero", "produto": "produto_codigo"},
+        juntar=somar_itens,
     ),
     "estoque": Entidade(
         tabela="estoque",

@@ -8,9 +8,12 @@ use InvalidArgumentException;
 /**
  * Período do dashboard: dias inteiros, inclusivos, no fuso do cliente.
  *
- * Comparação (anterior()):
- *  - meses inteiros (dezembro, um trimestre) → os mesmos N meses antes;
- *  - mês até hoje (01/12 a 05/12) → os mesmos dias do mês anterior (01/11 a 05/11);
+ * Comparação (anterior()), a mesma regra do agente (agente/ferramentas/base.py), testada nos dois lados
+ * com fixtures/periodos.json:
+ *  - mês em andamento (do dia 1 até hoje, mesmo que hoje seja o último dia do mês) → os mesmos dias do mês
+ *    anterior, até o último dia dele se for mais curto (01 a 31/03 → 01 a 28/02);
+ *  - meses inteiros já fechados (dezembro, um trimestre) → os mesmos N meses antes;
+ *  - outro intervalo que começa no dia 1 e fica no mesmo mês → os mesmos dias do mês anterior;
  *  - qualquer outro → o mesmo número de dias imediatamente antes.
  */
 final class Periodo
@@ -69,13 +72,18 @@ final class Periodo
         return ($this->fim->year - $this->inicio->year) * 12 + $this->fim->month - $this->inicio->month + 1;
     }
 
-    public function anterior(): self
+    /** Sem $hoje, um período de meses inteiros é tratado como fechado. */
+    public function anterior(?CarbonImmutable $hoje = null): self
     {
-        if ($meses = $this->mesesInteiros()) {
+        $noMesmoMes = $this->inicio->day === 1 && $this->inicio->isSameMonth($this->fim);
+        // Compara só a data: $hoje vem no fuso do cliente e o período pode vir de um texto sem fuso.
+        $emAndamento = $noMesmoMes && $this->fim->toDateString() === $hoje?->toDateString();
+
+        if (! $emAndamento && $meses = $this->mesesInteiros()) {
             return new self($this->inicio->subMonthsNoOverflow($meses), $this->inicio->subDay());
         }
 
-        if ($this->inicio->day === 1 && $this->inicio->isSameMonth($this->fim)) {
+        if ($noMesmoMes) {
             $mes = $this->inicio->subMonthNoOverflow();
 
             return new self($mes, $mes->setDay(min($this->fim->day, $mes->daysInMonth)));

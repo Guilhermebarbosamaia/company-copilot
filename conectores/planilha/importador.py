@@ -13,7 +13,7 @@ import psycopg
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
-from conectores.planilha.conversao import normalizar_nome
+from conectores.planilha.conversao import FormatosConflitantes, detectar_formato, normalizar_nome, para_decimal
 from conectores.planilha.leitura import EXTENSOES, ler
 from conectores.planilha.modelo import ARQUIVOS_PADRAO, ENTIDADES, Entidade
 from conectores.planilha.relatorio import Rejeicao, Relatorio, ResultadoArquivo
@@ -91,14 +91,17 @@ def importar(
     # Datas sem fuso na planilha são interpretadas no fuso do cliente.
     conn.execute(sql.SQL("SET TIME ZONE {}").format(sql.Literal(fuso)))
     for nome, entidade in ENTIDADES.items():  # ordem de dependência
+        origem: dict[tuple, str] = {}  # item já gravado nesta importação -> arquivo de onde veio
         for arquivo in por_entidade.get(nome, []):
-            resultado = _importar_arquivo(conn, arquivo, nome, entidade, mapeamento.colunas[nome])
+            resultado = _importar_arquivo(conn, arquivo, nome, entidade, mapeamento.colunas[nome], origem)
             conn.commit()
             relatorio.arquivos.append(resultado)
+            relatorio.avisos.extend(f"{arquivo.name}: {aviso}" for aviso in resultado.avisos)
     return relatorio
 
 
-def _importar_arquivo(conn, arquivo: Path, nome: str, entidade: Entidade, mapa: dict[str, str]) -> ResultadoArquivo:
+def _importar_arquivo(conn, arquivo: Path, nome: str, entidade: Entidade, mapa: dict[str, str],
+                      origem: dict[tuple, str]) -> ResultadoArquivo:
     resultado = ResultadoArquivo(arquivo=arquivo.name, entidade=nome)
     try:
         df = ler(arquivo)
@@ -114,29 +117,65 @@ def _importar_arquivo(conn, arquivo: Path, nome: str, entidade: Entidade, mapa: 
         )
         return resultado
 
+    # O formato dos números é decidido pela coluna inteira, antes de gravar qualquer linha.
+    formatos: dict[str, str] = {}
+    for coluna, campo in colunas.items():
+        if campo is None or entidade.campos[campo] is not para_decimal:
+            continue
+        try:
+            formatos[coluna], aviso = detectar_formato(coluna, df[coluna].tolist())
+        except FormatosConflitantes as e:
+            resultado.rejeicoes.append(Rejeicao(arquivo.name, e.linha, str(e)))
+            continue
+        if aviso:
+            resultado.avisos.append(aviso)
+    if resultado.rejeicoes:
+        return resultado
+
     ids: dict[tuple[str, str], int] = {}
+    grupos: dict[object, list[tuple[int, dict]]] = {}  # o que vira um registro -> [(linha, valores)]
     for indice, linha in enumerate(df.to_dict("records")):
         numero_linha = indice + 2  # linha 1 é o cabeçalho
         if not any(linha.values()):
             continue
         try:
-            valores = _converter(linha, colunas, entidade, conn, ids)
-            inserida = _gravar(conn, entidade, valores)
+            valores = _converter(linha, colunas, formatos, entidade, conn, ids)
         except ValueError as e:
             resultado.rejeicoes.append(Rejeicao(arquivo.name, numero_linha, str(e)))
             continue
-        except psycopg.Error as e:
-            motivo = e.diag.message_primary or str(e)
-            resultado.rejeicoes.append(Rejeicao(arquivo.name, numero_linha, f"recusada pelo banco: {motivo}"))
+        chave = tuple(valores[c] for c in entidade.conflito) if entidade.juntar else numero_linha
+        grupos.setdefault(chave, []).append((numero_linha, valores))
+
+    repetidos: dict[str, int] = {}  # arquivo anterior -> itens que este arquivo substituiu
+    for chave, linhas in grupos.items():
+        try:
+            valores = entidade.juntar([v for _, v in linhas]) if entidade.juntar else linhas[0][1]
+            inserida = _gravar(conn, entidade, valores)
+        except (ValueError, psycopg.Error) as e:
+            motivo = str(e)
+            if isinstance(e, psycopg.Error):
+                motivo = f"recusada pelo banco: {e.diag.message_primary or e}"
+            resultado.rejeicoes.extend(Rejeicao(arquivo.name, numero, motivo) for numero, _ in linhas)
             continue
         if inserida:
             resultado.inseridas += 1
         else:
             resultado.atualizadas += 1
+        resultado.somadas += len(linhas) - 1
+        if entidade.juntar:
+            if chave in origem:
+                repetidos[origem[chave]] = repetidos.get(origem[chave], 0) + 1
+            origem[chave] = arquivo.name
+    resultado.rejeicoes.sort(key=lambda r: r.linha)
+    for anterior, n in repetidos.items():
+        resultado.avisos.append(
+            f"{n} {'item já veio' if n == 1 else 'itens já vieram'} de {anterior} (mesma venda e produto); "
+            "não somei os dois arquivos: valeu este arquivo"
+        )
     return resultado
 
 
-def _converter(linha: dict, colunas: dict, entidade: Entidade, conn, ids: dict) -> dict:
+def _converter(linha: dict, colunas: dict, formatos: dict, entidade: Entidade, conn, ids: dict) -> dict:
     """Converte uma linha da planilha em {coluna_do_banco: valor}. Erros viram ValueError."""
     valores: dict[str, object] = {}
     extras: dict[str, str] = {}
@@ -149,7 +188,10 @@ def _converter(linha: dict, colunas: dict, entidade: Entidade, conn, ids: dict) 
         if texto == "":
             continue
         try:
-            valores[campo] = entidade.campos[campo](texto)
+            if coluna in formatos:
+                valores[campo] = para_decimal(texto, formatos[coluna])
+            else:
+                valores[campo] = entidade.campos[campo](texto)
         except ValueError as e:
             raise ValueError(f"{campo}: {e}") from None
 

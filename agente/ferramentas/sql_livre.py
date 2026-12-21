@@ -1,7 +1,8 @@
 """consultar_sql: reserva para perguntas que nenhuma ferramenta pronta cobre.
 
-Defesa em camadas: (1) só aceita um único SELECT/WITH sem comandos proibidos;
-(2) roda na conexão do agente (papel só leitura, transação só leitura, timeout);
+Defesa em camadas: (1) roda na conexão do agente (papel só leitura, transação só leitura,
+timeout), que é a proteção principal; (2) antes disso, um parser só deixa passar um único
+SELECT ou WITH ... SELECT, sem confundir o conteúdo de textos com comandos;
 (3) resultado limitado por LIMIT. Cada uso é registrado: perguntas que caem aqui
 com frequência viram ferramentas prontas.
 """
@@ -9,23 +10,29 @@ com frequência viram ferramentas prontas.
 from __future__ import annotations
 
 import logging
-import re
 from datetime import date
 from decimal import Decimal
 
 import psycopg
+import sqlglot
 from psycopg.rows import dict_row
+from sqlglot import exp
+from sqlglot.errors import SqlglotError
+from sqlglot.tokens import TokenType
 
 from agente.ferramentas.base import Resultado, grafico
 
 log = logging.getLogger("agente.consulta_livre")
 
-PROIBIDAS = re.compile(
-    r"\b(insert|update|delete|merge|drop|alter|truncate|create|grant|revoke|copy|call|do|"
-    r"vacuum|analyze|cluster|reindex|lock|set|reset|refresh|comment|listen|notify|prepare|execute|"
-    r"pg_sleep|pg_read_file|pg_read_binary_file|pg_ls_dir|pg_terminate_backend|lo_import|lo_export|dblink)\b",
-    re.IGNORECASE,
-)
+DIALETO = "postgres"
+INICIO = {TokenType.SELECT, TokenType.WITH, TokenType.L_PAREN}
+CONSULTA = (exp.Select, exp.SetOperation, exp.Subquery)
+# Nós que escrevem, criam tabela (SELECT INTO) ou travam linhas (FOR UPDATE), em qualquer nível.
+NOS_PROIBIDOS = (exp.DML, exp.DDL, exp.Command, exp.Into, exp.Lock)
+# Funções que leem arquivos, esperam, mudam a sessão ou executam SQL passado como texto.
+FUNCOES_PROIBIDAS = ("pg_", "lo_", "dblink", "set_config", "query_to_", "cursor_to_", "table_to_",
+                     "schema_to_", "database_to_")
+SO_CONSULTAS = "apenas consultas SELECT (ou WITH ... SELECT)"
 LIMITE_PADRAO = 200
 
 
@@ -38,16 +45,32 @@ def validar(consulta: str) -> str:
     texto = (consulta or "").strip().rstrip(";").strip()
     if not texto:
         raise ConsultaRecusada("consulta vazia")
-    if ";" in texto:
-        raise ConsultaRecusada("apenas um comando por vez")
-    if "--" in texto or "/*" in texto:
-        raise ConsultaRecusada("comentários não são permitidos")
-    if not re.match(r"(?is)^\s*(select|with)\b", texto):
-        raise ConsultaRecusada("apenas consultas SELECT (ou WITH ... SELECT)")
-    achada = PROIBIDAS.search(texto)
-    if achada:
-        raise ConsultaRecusada(f"comando não permitido: {achada.group(0)}")
+    try:
+        tokens = sqlglot.tokenize(texto, read=DIALETO)
+        _validar_tokens(tokens)
+        arvore = sqlglot.parse_one(texto, read=DIALETO)
+    except (SqlglotError, RecursionError) as e:
+        raise ConsultaRecusada(f"não entendi a consulta; reescreva de forma mais simples: {e}") from None
+    if not isinstance(arvore, CONSULTA):
+        raise ConsultaRecusada(SO_CONSULTAS)
+    proibido = next(arvore.find_all(*NOS_PROIBIDOS), None)
+    if proibido is not None:
+        raise ConsultaRecusada(f"comando não permitido: {proibido.key.upper()}")
     return texto
+
+
+def _validar_tokens(tokens: list) -> None:
+    """O que dá para decidir sem a árvore. Textos entre aspas são um token só: o conteúdo não conta."""
+    if any(t.comments for t in tokens):
+        raise ConsultaRecusada("comentários não são permitidos")
+    if any(t.token_type == TokenType.SEMICOLON for t in tokens):
+        raise ConsultaRecusada("apenas um comando por vez")
+    if not tokens or tokens[0].token_type not in INICIO:
+        raise ConsultaRecusada(SO_CONSULTAS)
+    for nome, seguinte in zip(tokens, tokens[1:]):
+        if (seguinte.token_type == TokenType.L_PAREN and nome.token_type != TokenType.STRING
+                and nome.text.lower().startswith(FUNCOES_PROIBIDAS)):
+            raise ConsultaRecusada(f"função não permitida: {nome.text.lower()}")
 
 
 def consultar_sql(conn, consulta: str, motivo: str = "", limite: int = LIMITE_PADRAO) -> Resultado:
@@ -56,18 +79,24 @@ def consultar_sql(conn, consulta: str, motivo: str = "", limite: int = LIMITE_PA
     log.info("consulta livre | motivo=%s | sql=%s", motivo, texto)
     try:
         with conn.cursor(row_factory=dict_row) as cur:
-            dados = cur.execute(f"SELECT * FROM ({texto}) AS consulta LIMIT {limite}").fetchall()
+            # uma linha a mais que o limite diz se houve corte; só então vale contar o total
+            dados = cur.execute(f"SELECT * FROM ({texto}) AS consulta LIMIT {limite + 1}").fetchall()
+            total = len(dados)
+            if total > limite:
+                dados = dados[:limite]
+                total = cur.execute(f"SELECT COUNT(*) AS total FROM ({texto}) AS consulta").fetchone()["total"]
     except psycopg.Error as e:
         raise ConsultaRecusada(f"o banco recusou a consulta: {e.diag.message_primary or e}") from None
     avisos = ["Resposta obtida por consulta livre (não há ferramenta pronta para esta pergunta)."]
-    if len(dados) == limite:
-        avisos.append(f"Resultado cortado em {limite} linhas.")
+    if total > len(dados):
+        avisos.append(f"Mostrando {len(dados)} de {total} linhas.")
     if not dados:
         avisos.append("A consulta não retornou nenhuma linha.")
     return Resultado(
         ferramenta="consultar_sql",
         dados=dados,
         resumo={"linhas": len(dados), "motivo": motivo},
+        total=total,
         fonte={"tabelas": ["consulta livre"], "periodo": "conforme a consulta", "filtros": texto},
         grafico=inferir_grafico(dados),
         avisos=avisos,

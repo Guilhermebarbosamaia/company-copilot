@@ -12,7 +12,7 @@ from agente.chat import ChamadaFerramenta
 from agente.ferramentas import FERRAMENTAS, executar
 from agente.tests.api_falsa import ClienteFalso, texto
 from evals.avaliadores import checar, criar_juiz, interpretar_veredito, normalizar
-from evals.rodar import carregar_casos, main, por_meta, resumo, rodar_casos
+from evals.rodar import agrupar_por_semente, carregar_casos, main, por_meta, resumo, rodar_casos, semear_extra
 
 CASOS = carregar_casos()
 
@@ -51,6 +51,22 @@ def test_gabarito_bate_com_os_dados(banco_com_dados, caso):
     conteudo = normalizar(json.dumps(saida, ensure_ascii=False))
     for trecho in caso.get("resposta_contem", []):
         assert normalizar(trecho) in conteudo, f"{caso['id']}: {trecho!r} não está no resultado da ferramenta"
+
+
+def test_estoque_baixo_total_bate_com_a_semente_extra(banco_com_dados):
+    [caso] = [c for c in CASOS if c["id"] == "estoque_baixo_total"]
+    semear_extra(banco_com_dados, caso)
+    with conectar_leitura(banco_com_dados) as conn:
+        saida = executar(conn, caso["espera_ferramenta"]).para_json()
+    assert saida["total"] == 200 and saida["truncado"] is True
+    assert caso["resposta_contem"] == ["200"]
+
+
+def test_casos_com_semente_extra_ficam_em_banco_separado():
+    grupos = agrupar_por_semente(CASOS)
+    assert sorted(c["id"] for _, casos in grupos for c in casos) == sorted(c["id"] for c in CASOS)
+    assert all(len({c.get("semente_extra") for c in casos}) == 1 for _, casos in grupos)
+    assert "estoque_baixo_total" not in {c["id"] for extra, casos in grupos if extra is None for c in casos}
 
 
 CONCLUIDAS_DEZ = "v.status = 'concluida' AND v.data_hora >= '2026-12-01 00:00-03' AND v.data_hora < '2027-01-01 00:00-03'"

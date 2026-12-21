@@ -37,7 +37,7 @@ Fonte do cliente (planilha CSV/Excel, ...)
 - Dashboard fixo (`/dashboard`, `App\Livewire\Dashboard`, para dono e equipe), sem IA, em abas (`?aba=vendas|estoque`):
   - Vendas (M7): faturamento, número de vendas, ticket médio e variação contra o período anterior; faturamento por dia, por canal e por vendedor. Consultas em `App\Servicos\Dashboard\VendasDashboard`, com o mesmo critério do agente (só vendas `concluida`).
   - Estoque (M8): posição atual dos produtos ativos (`App\Servicos\Dashboard\EstoqueDashboard`): zerados, abaixo do mínimo (quantidade ≤ mínimo, zerados primeiro, mesmo critério da ferramenta `estoque_baixo`; produto sem mínimo cadastrado vira aviso) e parados (com estoque e sem venda concluída nos últimos 30/60/90/180 dias, padrão 60; vendas depois de hoje não contam).
-  - Filtro de vendas: este mês, mês passado, últimos 7/30 dias ou intervalo (até 366 dias). Comparação (`Periodo::anterior`): meses inteiros com os mesmos meses antes; período que começa no dia 1 de um mês, com os mesmos dias do mês anterior; o resto, com o mesmo número de dias imediatamente antes.
+  - Filtro de vendas: este mês, mês passado, últimos 7/30 dias ou intervalo (até 366 dias). Comparação (`Periodo::anterior`, a mesma regra do agente em `agente/ferramentas/base.py`; casos comuns em `fixtures/periodos.json`): mês em andamento, até hoje, com os mesmos dias do mês anterior (até o último dia dele, se for mais curto); meses inteiros já fechados, com os mesmos meses antes; outro período que começa no dia 1 e fica no mesmo mês, com os mesmos dias do mês anterior; o resto, com o mesmo número de dias imediatamente antes.
   - Conexão `negocio` (`config/database.php`): login `copilot_agente` (o papel só leitura do agente), transação só leitura, limite de 5 s e fuso `FUSO_CLIENTE`.
   - Gráficos com o mesmo `GraficoChartJs` e o componente `<x-grafico>` do chat.
 - WhatsApp (RF08, M12): um número por cliente, todos na conta Meta do Company Copilot; a Meta chama o webhook do painel daquele cliente.
@@ -55,14 +55,16 @@ Fonte do cliente (planilha CSV/Excel, ...)
 - Único componente que chama a Claude API.
 - **Ferramentas prontas** (function calling) em `agente/ferramentas/`, registradas em `registro.py` (função + schema no formato `tools` da API do Claude):
   - `top_produtos(inicio, fim, limite, por, incluir_pendentes)`: ranking por quantidade ou faturamento;
-  - `faturamento(inicio, fim, comparar, incluir_pendentes)`: total, vendas, ticket médio, dia a dia e comparação com o período anterior (meses inteiros contra os meses inteiros anteriores; outros períodos contra o mesmo número de dias logo antes);
+  - `faturamento(inicio, fim, comparar, incluir_pendentes)`: total, vendas, ticket médio, dia a dia e comparação com o período anterior (mesma regra do dashboard, `Periodo.anterior`: mês até hoje contra os mesmos dias do mês anterior);
   - `estoque_baixo(limite)`: produtos ativos com quantidade ≤ mínimo, zerados primeiro;
   - `vendas_canceladas(inicio, fim, agrupar_por, limite)`: lista, valor perdido, taxa de cancelamento, motivo (de `extras`) e ranking por cliente/vendedor/canal/produto.
 - Canceladas nunca entram em faturamento e rankings; pendentes só com `incluir_pendentes`. Períodos são inclusivos, no fuso do cliente.
+- Contagens e somas são feitas no SQL antes do `LIMIT`. As ferramentas com lista limitada devolvem `total` (quantidade real) e `truncado`, para o agente dizer "mostrando 50 de 200".
 - Toda ferramenta devolve o mesmo formato (`Resultado`): `dados`, `resumo`, `fonte` (tabelas, período, filtros), `grafico` (spec) e `avisos` (ex.: período sem vendas).
 - Conexão em `agente/banco.py`: papel `copilot_agente`, transação só leitura, `statement_timeout` de 5 s.
 - **Text-to-SQL como fallback**, com:
   - papel de banco `copilot_agente` (só SELECT, transação só leitura);
+  - segunda barreira em `agente/ferramentas/sql_livre.py`: um parser (`sqlglot`) só aceita um único `SELECT`/`WITH ... SELECT` e recusa escrita em qualquer nível, `SELECT INTO`, `FOR UPDATE`, comentários e funções perigosas; o conteúdo de textos entre aspas não conta;
   - `LIMIT` e timeout obrigatórios.
 - Perguntas frequentes que caem no fallback viram ferramentas novas.
 - Nunca escreve, altera ou apaga dados.
@@ -75,8 +77,10 @@ Fonte do cliente (planilha CSV/Excel, ...)
   - mapeamento configurável de nomes de arquivo e colunas (JSON, em `clientes/<nome>/`); colunas não mapeadas vão para `extras`;
   - relações por código (cliente, vendedor, venda, produto) convertidas em ids;
   - upsert pela chave natural: reimportar atualiza em vez de duplicar; célula vazia não apaga valor existente;
+  - o mesmo produto em várias linhas da mesma venda vira um item só, com quantidade, valor, desconto e acréscimo somados; o relatório diz quantas linhas foram somadas. Entre arquivos diferentes não soma (exportações sobrepostas dobrariam a venda): vale o último, com aviso;
   - linha inválida é rejeitada sem derrubar o resto; o relatório lista inseridas, atualizadas e rejeitadas (linha e motivo);
-  - formato brasileiro: `49,90`, `1.234,56`, `dd/mm/aaaa`; datas no fuso do cliente (padrão America/Sao_Paulo);
+  - formato dos números decidido por coluna, olhando todos os valores: brasileiro (`1.234,56`) ou americano (`1,234.56`). Só valores ambíguos (`1.234`): assume o brasileiro e registra um aviso (em `sincronizacoes.detalhes` e no log). Indícios dos dois formatos na mesma coluna: o arquivo inteiro é rejeitado. Números nativos do Excel entram como estão;
+  - datas em `dd/mm/aaaa`, no fuso do cliente (padrão America/Sao_Paulo);
   - grava com o papel `copilot_conector` (nunca apaga).
 - Sincronização periódica (`conectores/sincronizador.py`, serviço `sincronizador` no Compose): a cada `SINC_INTERVALO_MINUTOS` (padrão 15) calcula a assinatura das planilhas da pasta montada (`SINC_PASTA_HOST`, padrão `./dados`, fora do git). Se nada mudou, só atualiza `verificada_em`; se mudou, importa e grava uma linha em `sincronizacoes` (status, inseridas, atualizadas, rejeitadas e o relatório). Erros (pasta ausente, banco fora do ar) são registrados e a próxima rodada tenta de novo.
 

@@ -2,6 +2,7 @@
 
 Regra comum: vendas canceladas nunca entram em faturamento e rankings; pendentes entram
 só com incluir_pendentes=True. vendas_canceladas é a única que olha para as canceladas.
+Contagens e somas são feitas no SQL antes do LIMIT, nunca a partir da lista já cortada.
 """
 
 from __future__ import annotations
@@ -48,28 +49,36 @@ def top_produtos(
     if ordem == "maiores":
         # só produtos que venderam no período (ativos ou não)
         modelo = f"""SELECT p.codigo, p.nome, s.quantidade, s.faturamento, s.vendas
-                     FROM ({vendidos}) s JOIN produtos p ON p.id = s.produto_id
-                     ORDER BY {{criterio}} DESC, p.codigo LIMIT %s"""
+                     FROM ({vendidos}) s JOIN produtos p ON p.id = s.produto_id"""
     else:
         # todos os produtos ativos, inclusive os que não venderam nada no período
         modelo = f"""SELECT p.codigo, p.nome, COALESCE(s.quantidade, 0) AS quantidade,
                             COALESCE(s.faturamento, 0) AS faturamento, COALESCE(s.vendas, 0) AS vendas
                      FROM produtos p LEFT JOIN ({vendidos}) s ON s.produto_id = p.id
-                     WHERE p.ativo
-                     ORDER BY {{criterio}} ASC, p.codigo LIMIT %s"""
-    consulta = sql.SQL(modelo).format(criterio=sql.Identifier(por))
+                     WHERE p.ativo"""
+    consulta = sql.SQL(
+        f"""SELECT r.*, COUNT(*) OVER () AS total, COUNT(*) FILTER (WHERE r.vendas = 0) OVER () AS sem_venda
+            FROM ({modelo}) r ORDER BY {{criterio}} {'DESC' if ordem == 'maiores' else 'ASC'}, r.codigo LIMIT %s"""
+    ).format(criterio=sql.Identifier("r", por))
     dados = _linhas(conn, consulta, (list(status_considerados(incluir_pendentes)), *periodo.limites, limite))
+    total = dados[0]["total"] if dados else 0
+    total_sem_venda = dados[0]["sem_venda"] if dados else 0
     for posicao, linha in enumerate(dados, 1):
+        del linha["total"], linha["sem_venda"]
         linha["posicao"] = posicao
 
-    avisos = [] if any(d["vendas"] for d in dados) else [f"Nenhuma venda no período {periodo.texto()}."]
+    avisos = [] if total > total_sem_venda else [f"Nenhuma venda no período {periodo.texto()}."]
     sem_venda = [d["nome"] for d in dados if not d["vendas"]]
-    if sem_venda and ordem == "menores":
+    if total_sem_venda > len(sem_venda):
+        avisos.append(f"{total_sem_venda} produtos ativos sem nenhuma venda no período; "
+                      f"os {len(sem_venda)} primeiros: {', '.join(sem_venda)}.")
+    elif sem_venda:
         avisos.append(f"Produtos ativos sem nenhuma venda no período: {', '.join(sem_venda)}.")
     return Resultado(
         ferramenta="top_produtos",
         dados=dados,
-        resumo={"periodo": periodo.texto(), "ordenado_por": por, "ordem": ordem, "produtos": len(dados)},
+        resumo={"periodo": periodo.texto(), "ordenado_por": por, "ordem": ordem, "produtos": total},
+        total=total,
         fonte={
             "tabelas": ["itens_venda", "vendas", "produtos"],
             "periodo": periodo.texto(),
@@ -95,6 +104,7 @@ def _totais(conn, periodo: Periodo, status) -> dict:
 
 def faturamento(
     conn, inicio: date | str, fim: date | str, comparar: bool = True, incluir_pendentes: bool = False,
+    hoje: date | None = None,
 ) -> Resultado:
     periodo = Periodo.de(inicio, fim)
     status = status_considerados(incluir_pendentes)
@@ -110,7 +120,7 @@ def faturamento(
         avisos.append(f"Nenhuma venda no período {periodo.texto()}.")
 
     if comparar:
-        anterior_p = periodo.anterior()
+        anterior_p = periodo.anterior(hoje)
         anterior = _totais(conn, anterior_p, status)
         resumo["periodo_anterior"] = anterior_p.texto()
         resumo["faturamento_anterior"] = anterior["faturamento"]
@@ -161,22 +171,27 @@ def estoque_baixo(conn, limite: int = 50) -> Resultado:
            LIMIT %s""",
         (limite,),
     )
-    sem_minimo = _linhas(
+    totais = _linhas(
         conn,
-        """SELECT COUNT(*) AS n FROM estoque e JOIN produtos p ON p.id = e.produto_id
-           WHERE p.ativo AND e.estoque_minimo IS NULL""",
+        """SELECT COUNT(*) FILTER (WHERE e.quantidade_atual <= e.estoque_minimo) AS abaixo,
+                  COUNT(*) FILTER (WHERE e.quantidade_atual <= e.estoque_minimo AND e.quantidade_atual = 0) AS zerados,
+                  COUNT(*) FILTER (WHERE e.estoque_minimo IS NULL) AS sem_minimo
+           FROM estoque e JOIN produtos p ON p.id = e.produto_id WHERE p.ativo""",
         (),
-    )[0]["n"]
+    )[0]
+    sem_minimo = totais["sem_minimo"]
     avisos = []
+    if totais["abaixo"] > len(dados):
+        avisos.append(f"Mostrando {len(dados)} de {totais['abaixo']} produtos.")
     if not dados:
         avisos.append("Nenhum produto ativo está abaixo do estoque mínimo.")
     if sem_minimo:
         avisos.append(f"{sem_minimo} produto(s) ativo(s) sem estoque mínimo cadastrado não foram avaliados.")
-    zerados = sum(1 for d in dados if d["quantidade_atual"] == 0)
     return Resultado(
         ferramenta="estoque_baixo",
         dados=dados,
-        resumo={"produtos_abaixo_do_minimo": len(dados), "zerados": zerados},
+        resumo={"produtos_abaixo_do_minimo": totais["abaixo"], "zerados": totais["zerados"]},
+        total=totais["abaixo"],
         fonte={
             "tabelas": ["estoque", "produtos"],
             "periodo": "posição atual do estoque",
@@ -241,7 +256,8 @@ def vendas_canceladas(
     if agrupar_por == "produto":
         grupos = _linhas(
             conn,
-            f"""SELECT p.nome AS grupo, COUNT(DISTINCT v.id) AS canceladas, SUM({VALOR_ITEM}) AS valor_cancelado
+            f"""SELECT p.nome AS grupo, COUNT(DISTINCT v.id) AS canceladas, SUM({VALOR_ITEM}) AS valor_cancelado,
+                       COUNT(*) OVER () AS total_grupos
                 FROM vendas v JOIN itens_venda i ON i.venda_id = v.id JOIN produtos p ON p.id = i.produto_id
                 WHERE v.status = 'cancelada' AND v.data_hora >= %s AND v.data_hora < %s
                 GROUP BY p.nome ORDER BY canceladas DESC, valor_cancelado DESC, p.nome LIMIT %s""",
@@ -251,27 +267,37 @@ def vendas_canceladas(
         expressao, juncao = AGRUPAMENTOS[agrupar_por]
         grupos = _linhas(
             conn,
-            f"""SELECT {expressao} AS grupo, COUNT(*) AS canceladas, SUM(v.valor_total) AS valor_cancelado
+            f"""SELECT {expressao} AS grupo, COUNT(*) AS canceladas, SUM(v.valor_total) AS valor_cancelado,
+                       COUNT(*) OVER () AS total_grupos
                 FROM vendas v {juncao}
                 WHERE v.status = 'cancelada' AND v.data_hora >= %s AND v.data_hora < %s
                 GROUP BY 1 ORDER BY canceladas DESC, valor_cancelado DESC, 1 LIMIT %s""",
             (*janela, limite),
         )
 
+    total_grupos = grupos[0]["total_grupos"] if grupos else 0
+    for grupo in grupos or []:
+        del grupo["total_grupos"]
+
     avisos = []
     if not totais["canceladas"]:
         avisos.append(f"Nenhuma venda cancelada no período {periodo.texto()}.")
     elif totais["canceladas"] > len(lista):
-        avisos.append(f"Lista limitada às {len(lista)} cancelamentos mais recentes de {totais['canceladas']}.")
+        avisos.append(f"Mostrando os {len(lista)} cancelamentos mais recentes de {totais['canceladas']}.")
+    if grupos and total_grupos > len(grupos):
+        avisos.append(f"Mostrando {len(grupos)} de {total_grupos} grupos ({agrupar_por}).")
 
     if grupos:
         spec = grafico("barras", agrupar_por, "canceladas", [(g["grupo"], g["canceladas"]) for g in grupos])
     elif lista:
-        por_dia: dict = {}
-        for venda in lista:
-            dia = venda["data_hora"].date()
-            por_dia[dia] = por_dia.get(dia, 0) + 1
-        spec = grafico("linha", "dia", "canceladas", sorted(por_dia.items()))
+        por_dia = _linhas(
+            conn,
+            """SELECT data_hora::date AS dia, COUNT(*) AS canceladas FROM vendas
+               WHERE status = 'cancelada' AND data_hora >= %s AND data_hora < %s
+               GROUP BY 1 ORDER BY 1""",
+            janela,
+        )
+        spec = grafico("linha", "dia", "canceladas", [(d["dia"], d["canceladas"]) for d in por_dia])
     else:
         spec = None
 
@@ -285,10 +311,13 @@ def vendas_canceladas(
     if grupos is not None:
         resumo["agrupado_por"] = agrupar_por
         resumo["grupos"] = grupos
+        resumo["total_grupos"] = total_grupos
+        resumo["grupos_truncados"] = total_grupos > len(grupos)
     return Resultado(
         ferramenta="vendas_canceladas",
         dados=lista,
         resumo=resumo,
+        total=totais["canceladas"],
         fonte={
             "tabelas": ["vendas", "clientes", "vendedores"] + (["itens_venda", "produtos"] if agrupar_por == "produto" else []),
             "periodo": periodo.texto(),

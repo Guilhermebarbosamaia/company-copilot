@@ -57,6 +57,45 @@ class PeriodoTest extends TestCase
         $this->assertSame($anterior, Periodo::intervalo($inicio, $fim)->anterior()->texto());
     }
 
+    /** Casos de fixtures/periodos.json, os mesmos que o agente testa em agente/tests/test_periodos.py. */
+    private static function tabela(string ...$grupos): array
+    {
+        $raiz = rtrim(getenv('REPO_RAIZ') ?: '/repo', '/');
+        $tabela = json_decode(file_get_contents("{$raiz}/fixtures/periodos.json"), true, flags: JSON_THROW_ON_ERROR);
+        $casos = array_merge(...array_map(fn ($grupo) => $tabela[$grupo], $grupos));
+
+        return array_map(fn ($c) => [$c], array_column($casos, null, 'caso'));
+    }
+
+    public static function casosDaTabela(): array
+    {
+        return self::tabela('este_mes', 'outros_periodos');
+    }
+
+    public static function casosDeEsteMes(): array
+    {
+        return self::tabela('este_mes');
+    }
+
+    #[DataProvider('casosDaTabela')]
+    public function test_periodo_anterior_segue_a_tabela_do_agente(array $caso): void
+    {
+        $anterior = Periodo::intervalo(...$caso['atual'])->anterior(CarbonImmutable::parse($caso['hoje']));
+
+        $this->assertSame($caso['anterior'], [$anterior->inicio->toDateString(), $anterior->fim->toDateString()]);
+    }
+
+    #[DataProvider('casosDeEsteMes')]
+    public function test_este_mes_segue_a_tabela_do_agente(array $caso): void
+    {
+        $hoje = CarbonImmutable::parse($caso['hoje'].' 23:30', 'America/Sao_Paulo');
+        $atual = Periodo::predefinido('este_mes', $hoje);
+        $anterior = $atual->anterior($hoje);
+
+        $this->assertSame($caso['atual'], [$atual->inicio->toDateString(), $atual->fim->toDateString()]);
+        $this->assertSame($caso['anterior'], [$anterior->inicio->toDateString(), $anterior->fim->toDateString()]);
+    }
+
     public function test_limites_terminam_no_dia_seguinte(): void
     {
         $this->assertSame(['2026-12-01', '2027-01-01'], Periodo::intervalo('2026-12-01', '2026-12-31')->limites());
