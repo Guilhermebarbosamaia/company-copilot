@@ -1,5 +1,5 @@
 {
-  "descricao": "Evals do Company Copilot. Dados: fixtures/semente_agente.sql. Formato portável (pode virar dataset do Arize Phoenix). Campos: pergunta, hoje, historico, espera_ferramenta, espera_argumentos (subconjunto), resposta_contem (todos, sem acento/maiúsculas), nenhuma_ferramenta, espera_grafico (a resposta traz spec de gráfico), meta (item de docs/meta.md que o caso verifica), criterio (avaliado por um modelo juiz).",
+  "descricao": "Evals do Company Copilot. Dados: fixtures/semente_agente.sql. Formato portável (pode virar dataset do Arize Phoenix). Campos: pergunta, hoje, historico, espera_ferramenta, espera_argumentos (subconjunto), resposta_contem (todos, sem acento/maiúsculas), nenhuma_ferramenta, espera_grafico (a resposta traz spec de gráfico), meta (item de docs/meta.md que o caso verifica), semente_extra (SQL com mais dados, aplicado depois da semente num banco só do caso), criterio (avaliado por um modelo juiz).",
   "casos": [
     {"id": "faturamento_mes", "meta": "M2", "pergunta": "Quanto faturei em dezembro?", "hoje": "2027-01-05",
      "espera_ferramenta": "faturamento", "espera_argumentos": {"inicio": "2026-12-01", "fim": "2026-12-31"},
@@ -17,6 +17,10 @@
      "resposta_contem": ["Calça"]},
     {"id": "estoque_baixo", "meta": "M4", "pergunta": "O que está acabando no estoque?", "hoje": "2027-01-05",
      "espera_ferramenta": "estoque_baixo", "resposta_contem": ["Camiseta", "Boné"]},
+    {"id": "estoque_baixo_total", "meta": "M4", "pergunta": "Quantos produtos estão com estoque baixo?", "hoje": "2027-01-05",
+     "semente_extra": "fixtures/semente_estoque_200.sql",
+     "espera_ferramenta": "estoque_baixo", "resposta_contem": ["200"],
+     "criterio": "Diz que há 200 produtos com estoque baixo. Reprove se der outro total (por exemplo, 50, que é só o tamanho da lista)."},
     {"id": "estoque_zerado", "meta": "M4", "pergunta": "Tem algum produto com estoque zerado?", "hoje": "2027-01-05",
      "espera_ferramenta": "estoque_baixo", "resposta_contem": ["Camiseta"],
      "criterio": "Diz que a Camiseta está zerada e não aponta outro produto como zerado."},

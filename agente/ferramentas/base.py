@@ -96,6 +96,8 @@ class Resultado:
 
     dados: linhas do resultado; resumo: números principais; fonte: de onde veio;
     grafico: spec para o painel desenhar (tipo, eixos, dados); avisos: o que faltou.
+    total: quantos itens existem de verdade, contados no SQL antes do LIMIT, quando dados é uma lista
+    com limite (None nas outras ferramentas); truncado: dados traz só parte deles.
     """
 
     ferramenta: str
@@ -104,12 +106,19 @@ class Resultado:
     resumo: dict = field(default_factory=dict)
     grafico: dict | None = None
     avisos: list[str] = field(default_factory=list)
+    total: int | None = None
+
+    @property
+    def truncado(self) -> bool:
+        return self.total is not None and self.total > len(self.dados)
 
     def para_json(self) -> dict:
+        lista = {} if self.total is None else {"total": self.total, "truncado": self.truncado}
         return _json(
             {
                 "ferramenta": self.ferramenta,
                 "resumo": self.resumo,
+                **lista,
                 "dados": self.dados,
                 "fonte": self.fonte,
                 "grafico": self.grafico,

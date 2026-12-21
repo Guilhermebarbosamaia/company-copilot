@@ -55,10 +55,11 @@ Fonte do cliente (planilha CSV/Excel, ...)
 - Único componente que chama a Claude API.
 - **Ferramentas prontas** (function calling) em `agente/ferramentas/`, registradas em `registro.py` (função + schema no formato `tools` da API do Claude):
   - `top_produtos(inicio, fim, limite, por, incluir_pendentes)`: ranking por quantidade ou faturamento;
-  - `faturamento(inicio, fim, comparar, incluir_pendentes)`: total, vendas, ticket médio, dia a dia e comparação com o período anterior (meses inteiros contra os meses inteiros anteriores; outros períodos contra o mesmo número de dias logo antes);
+  - `faturamento(inicio, fim, comparar, incluir_pendentes)`: total, vendas, ticket médio, dia a dia e comparação com o período anterior (mesma regra do dashboard, `Periodo.anterior`: mês até hoje contra os mesmos dias do mês anterior);
   - `estoque_baixo(limite)`: produtos ativos com quantidade ≤ mínimo, zerados primeiro;
   - `vendas_canceladas(inicio, fim, agrupar_por, limite)`: lista, valor perdido, taxa de cancelamento, motivo (de `extras`) e ranking por cliente/vendedor/canal/produto.
 - Canceladas nunca entram em faturamento e rankings; pendentes só com `incluir_pendentes`. Períodos são inclusivos, no fuso do cliente.
+- Contagens e somas são feitas no SQL antes do `LIMIT`. As ferramentas com lista limitada devolvem `total` (quantidade real) e `truncado`, para o agente dizer "mostrando 50 de 200".
 - Toda ferramenta devolve o mesmo formato (`Resultado`): `dados`, `resumo`, `fonte` (tabelas, período, filtros), `grafico` (spec) e `avisos` (ex.: período sem vendas).
 - Conexão em `agente/banco.py`: papel `copilot_agente`, transação só leitura, `statement_timeout` de 5 s.
 - **Text-to-SQL como fallback**, com:

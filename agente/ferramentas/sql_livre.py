@@ -79,18 +79,24 @@ def consultar_sql(conn, consulta: str, motivo: str = "", limite: int = LIMITE_PA
     log.info("consulta livre | motivo=%s | sql=%s", motivo, texto)
     try:
         with conn.cursor(row_factory=dict_row) as cur:
-            dados = cur.execute(f"SELECT * FROM ({texto}) AS consulta LIMIT {limite}").fetchall()
+            # uma linha a mais que o limite diz se houve corte; só então vale contar o total
+            dados = cur.execute(f"SELECT * FROM ({texto}) AS consulta LIMIT {limite + 1}").fetchall()
+            total = len(dados)
+            if total > limite:
+                dados = dados[:limite]
+                total = cur.execute(f"SELECT COUNT(*) AS total FROM ({texto}) AS consulta").fetchone()["total"]
     except psycopg.Error as e:
         raise ConsultaRecusada(f"o banco recusou a consulta: {e.diag.message_primary or e}") from None
     avisos = ["Resposta obtida por consulta livre (não há ferramenta pronta para esta pergunta)."]
-    if len(dados) == limite:
-        avisos.append(f"Resultado cortado em {limite} linhas.")
+    if total > len(dados):
+        avisos.append(f"Mostrando {len(dados)} de {total} linhas.")
     if not dados:
         avisos.append("A consulta não retornou nenhuma linha.")
     return Resultado(
         ferramenta="consultar_sql",
         dados=dados,
         resumo={"linhas": len(dados), "motivo": motivo},
+        total=total,
         fonte={"tabelas": ["consulta livre"], "periodo": "conforme a consulta", "filtros": texto},
         grafico=inferir_grafico(dados),
         avisos=avisos,
