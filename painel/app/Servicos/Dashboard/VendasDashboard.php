@@ -2,6 +2,7 @@
 
 namespace App\Servicos\Dashboard;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\ConnectionInterface;
 
 /**
@@ -31,9 +32,9 @@ class VendasDashboard
      *   por_vendedor: list<array{nome: string, faturamento: float, vendas: int}>
      * }
      */
-    public function resumo(Periodo $periodo): array
+    public function resumo(Periodo $periodo, ?CarbonImmutable $hoje = null): array
     {
-        $anterior = $periodo->anterior();
+        $anterior = $periodo->anterior($hoje);
         $atual = $this->totais($periodo);
         $antes = $this->totais($anterior);
 

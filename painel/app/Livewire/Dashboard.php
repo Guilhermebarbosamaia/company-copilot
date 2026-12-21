@@ -73,7 +73,7 @@ class Dashboard extends Component
 
         if ($periodo) {
             try {
-                $dados = $produtos->resumo($periodo);
+                $dados = $produtos->resumo($periodo, $this->hoje());
             } catch (QueryException $e) {
                 report($e);
                 $erro = 'Não consegui ler os dados de produtos agora. Tente de novo em instantes.';
@@ -136,7 +136,7 @@ class Dashboard extends Component
 
         if ($periodo) {
             try {
-                $dados = $vendas->resumo($periodo);
+                $dados = $vendas->resumo($periodo, $this->hoje());
             } catch (QueryException $e) {
                 report($e);
                 $erro = 'Não consegui ler os dados de vendas agora. Tente de novo em instantes.';

@@ -2,6 +2,7 @@
 
 namespace App\Servicos\Dashboard;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\ConnectionInterface;
 
 /**
@@ -36,9 +37,9 @@ class ProdutosDashboard
      *   menos_vendidos: list<array{codigo: string, nome: string, categoria: ?string, quantidade: float, faturamento: float}>
      * }
      */
-    public function resumo(Periodo $periodo): array
+    public function resumo(Periodo $periodo, ?CarbonImmutable $hoje = null): array
     {
-        $anterior = $periodo->anterior();
+        $anterior = $periodo->anterior($hoje);
         $totais = $this->db->selectOne(
             'SELECT COUNT(DISTINCT x.produto_id) AS produtos,
                     COALESCE(SUM(x.quantidade), 0) AS itens,

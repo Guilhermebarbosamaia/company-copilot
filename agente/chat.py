@@ -161,7 +161,7 @@ class Agente:
                     resposta.avisos.append(f"limite de {self.config.max_passos} etapas atingido")
                     break
                 mensagens.append({"role": "assistant", "content": [_bloco_dict(b) for b in msg.content]})
-                mensagens.append({"role": "user", "content": [self._usar_ferramenta(conn, b, resposta) for b in usos]})
+                mensagens.append({"role": "user", "content": [self._usar_ferramenta(conn, b, resposta, hoje) for b in usos]})
 
             resposta.texto = texto_final or "Não consegui gerar uma resposta."
             resposta.uso = {
@@ -216,13 +216,13 @@ class Agente:
             span.set_attribute("stop_reason", str(msg.stop_reason))
             return msg
 
-    def _usar_ferramenta(self, conn, bloco, resposta: RespostaChat) -> dict:
+    def _usar_ferramenta(self, conn, bloco, resposta: RespostaChat, hoje: date) -> dict:
         with self.tracer.start_as_current_span(f"ferramenta.{bloco.name}") as span:
             span.set_attribute(tel.TIPO, "TOOL")
             span.set_attribute("tool.name", bloco.name)
             span.set_attribute(tel.ENTRADA, tel.json_curto(bloco.input))
             try:
-                resultado: Resultado = executar(conn, bloco.name, bloco.input)
+                resultado: Resultado = executar(conn, bloco.name, bloco.input, hoje=hoje)
             except Exception as e:  # argumento inválido, consulta recusada, erro de banco
                 erro = str(e)
                 span.set_status(Status(StatusCode.ERROR, erro))

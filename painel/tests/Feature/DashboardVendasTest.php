@@ -117,6 +117,17 @@ class DashboardVendasTest extends TestCase
             ->assertSee('R$ 999,00');
     }
 
+    public function test_este_mes_no_ultimo_dia_compara_com_os_mesmos_dias_do_mes_anterior(): void
+    {
+        $this->travelTo(now('America/Sao_Paulo')->setDate(2028, 2, 29)->setTime(22, 30));
+
+        foreach (['vendas', 'produtos'] as $aba) {
+            Livewire::test(Dashboard::class)
+                ->set('aba', $aba)
+                ->assertSee('01/02/2028 a 29/02/2028 · comparado a 01/01/2028 a 29/01/2028');
+        }
+    }
+
     public function test_periodo_sem_vendas(): void
     {
         $this->travelTo(now('America/Sao_Paulo')->setDate(2027, 6, 15));

@@ -36,12 +36,25 @@ class Periodo:
             return 0
         return (self.fim.year - self.inicio.year) * 12 + self.fim.month - self.inicio.month + 1
 
-    def anterior(self) -> "Periodo":
-        """Período imediatamente antes: os mesmos N meses se o período for de meses inteiros
-        (dezembro → novembro, 1º trimestre → 4º trimestre); senão, o mesmo número de dias."""
+    def anterior(self, hoje: date | None = None) -> "Periodo":
+        """Período de comparação. A mesma regra do painel (painel/app/Servicos/Dashboard/Periodo.php),
+        testada nos dois lados com fixtures/periodos.json:
+
+        - mês em andamento (do dia 1 até hoje, mesmo que hoje seja o último dia do mês): os mesmos dias
+          do mês anterior, até o último dia dele se for mais curto (01 a 31/03 → 01 a 28/02);
+        - meses inteiros já fechados: os mesmos N meses antes (dezembro → novembro);
+        - outro intervalo que começa no dia 1 e fica no mesmo mês: os mesmos dias do mês anterior;
+        - qualquer outro: o mesmo número de dias imediatamente antes.
+
+        Sem `hoje`, um período de meses inteiros é tratado como fechado.
+        """
         fim = self.inicio - timedelta(days=1)
-        if meses := self.meses_inteiros:
+        no_mesmo_mes = self.inicio.day == 1 and _primeiro_dia(self.fim) == self.inicio
+        em_andamento = no_mesmo_mes and self.fim == hoje
+        if (meses := self.meses_inteiros) and not em_andamento:
             return Periodo(_primeiro_dia(fim, meses_atras=meses - 1), fim)
+        if no_mesmo_mes:
+            return Periodo(_primeiro_dia(fim), fim.replace(day=min(self.fim.day, fim.day)))
         return Periodo(fim - timedelta(days=self.dias - 1), fim)
 
     @property

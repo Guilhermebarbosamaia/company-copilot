@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date
 
 from agente.ferramentas import sql_livre, vendas
 from agente.ferramentas.base import Resultado
@@ -26,6 +27,7 @@ class Ferramenta:
     descricao: str
     parametros: dict
     obrigatorios: tuple[str, ...] = ()
+    usa_hoje: bool = False  # recebe `hoje` de executar(); não é argumento do modelo
 
     def definicao(self, nome: str) -> dict:
         return {
@@ -61,8 +63,8 @@ FERRAMENTAS: dict[str, Ferramenta] = {
     "faturamento": Ferramenta(
         vendas.faturamento,
         "Faturamento total, número de vendas e ticket médio de um período, dia a dia, comparado ao "
-        "período anterior (mês inteiro → mês anterior inteiro; outros períodos → mesmo número de dias "
-        "logo antes). Use para 'quanto vendi', 'faturamento da semana vs. semana passada'. "
+        "período anterior (mês até hoje → mesmos dias do mês anterior; mês já fechado → mês anterior "
+        "inteiro; outros períodos → mesmo número de dias logo antes). Use para 'quanto vendi', 'faturamento da semana vs. semana passada'. "
         "Ignora vendas canceladas.",
         {
             "inicio": {**DATA, "description": "Primeiro dia do período (AAAA-MM-DD)."},
@@ -71,6 +73,7 @@ FERRAMENTAS: dict[str, Ferramenta] = {
             "incluir_pendentes": PENDENTES,
         },
         ("inicio", "fim"),
+        usa_hoje=True,
     ),
     "estoque_baixo": Ferramenta(
         vendas.estoque_baixo,
@@ -118,8 +121,11 @@ def definicoes() -> list[dict]:
     return [f.definicao(nome) for nome, f in FERRAMENTAS.items()]
 
 
-def executar(conn, nome: str, argumentos: dict | None = None) -> Resultado:
-    """Executa uma ferramenta pelo nome. Argumentos desconhecidos são recusados."""
+def executar(conn, nome: str, argumentos: dict | None = None, hoje: date | None = None) -> Resultado:
+    """Executa uma ferramenta pelo nome. Argumentos desconhecidos são recusados.
+
+    hoje: a data da conversa, no fuso do cliente; vai só para as ferramentas com usa_hoje.
+    """
     if nome not in FERRAMENTAS:
         raise ValueError(f"ferramenta desconhecida: {nome!r}")
     ferramenta = FERRAMENTAS[nome]
@@ -130,4 +136,6 @@ def executar(conn, nome: str, argumentos: dict | None = None) -> Resultado:
     faltando = [p for p in ferramenta.obrigatorios if p not in argumentos]
     if faltando:
         raise ValueError(f"{nome}: faltam argumentos: {', '.join(faltando)}")
+    if ferramenta.usa_hoje:
+        argumentos["hoje"] = hoje
     return ferramenta.funcao(conn, **argumentos)

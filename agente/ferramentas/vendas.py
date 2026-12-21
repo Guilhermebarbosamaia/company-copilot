@@ -95,6 +95,7 @@ def _totais(conn, periodo: Periodo, status) -> dict:
 
 def faturamento(
     conn, inicio: date | str, fim: date | str, comparar: bool = True, incluir_pendentes: bool = False,
+    hoje: date | None = None,
 ) -> Resultado:
     periodo = Periodo.de(inicio, fim)
     status = status_considerados(incluir_pendentes)
@@ -110,7 +111,7 @@ def faturamento(
         avisos.append(f"Nenhuma venda no período {periodo.texto()}.")
 
     if comparar:
-        anterior_p = periodo.anterior()
+        anterior_p = periodo.anterior(hoje)
         anterior = _totais(conn, anterior_p, status)
         resumo["periodo_anterior"] = anterior_p.texto()
         resumo["faturamento_anterior"] = anterior["faturamento"]

@@ -131,7 +131,7 @@ def test_periodo_sem_vendas_avisa_em_vez_de_zero_enganoso(agente):
 
 
 def test_sem_vendas_nos_dois_periodos_nao_calcula_variacao(agente):
-    r = faturamento(agente, "2027-03-01", "2027-03-10")  # anterior: 19/02 a 28/02, também vazio
+    r = faturamento(agente, "2027-03-01", "2027-03-10")  # anterior: 01/02 a 10/02, também vazio
     assert r.resumo["variacao_percentual"] is None
     assert any("não dá para calcular a variação" in a for a in r.avisos)
 
@@ -224,7 +224,7 @@ def test_executar_valida_argumentos(agente):
         ("2027-01-01", "2027-01-31", ("2026-12-01", "2026-12-31")),  # vira o ano
         ("2027-02-01", "2027-02-28", ("2027-01-01", "2027-01-31")),  # 28 dias → janeiro de 31
         ("2026-01-01", "2026-03-31", ("2025-10-01", "2025-12-31")),  # trimestre → trimestre anterior
-        ("2026-12-01", "2026-12-10", ("2026-11-21", "2026-11-30")),  # mês até hoje: mesmo número de dias
+        ("2026-12-01", "2026-12-10", ("2026-11-01", "2026-11-10")),  # começa no dia 1: mesmos dias do mês anterior
         ("2026-11-30", "2026-12-06", ("2026-11-23", "2026-11-29")),  # semana
         ("2026-12-02", "2026-12-02", ("2026-12-01", "2026-12-01")),  # um dia
     ],
