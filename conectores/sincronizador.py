@@ -19,7 +19,7 @@ import logging
 import os
 import sys
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -41,6 +41,7 @@ class Sincronizacao:
     atualizadas: int = 0
     rejeitadas: int = 0
     detalhes: str = ""
+    avisos: list[str] = field(default_factory=list)
 
 
 def assinar(pasta: Path) -> str:
@@ -100,6 +101,7 @@ def sincronizar(
         atualizadas=relatorio.atualizadas,
         rejeitadas=rejeitadas,
         detalhes=relatorio.texto(),
+        avisos=relatorio.avisos,
     )
     return _registrar(conn, origem, iniciada, assinatura, resultado)
 
@@ -127,6 +129,8 @@ def rodar_uma_vez(url: str, pasta: Path, mapeamento: Mapeamento, fuso: str) -> S
     else:
         log.info("%s: %s | %d inseridas, %d atualizadas, %d rejeitadas",
                  pasta, r.status, r.inseridas, r.atualizadas, r.rejeitadas)
+        for aviso in r.avisos:
+            log.warning("%s", aviso)
         if r.status == "erro":
             log.error("%s", r.detalhes)
     return r

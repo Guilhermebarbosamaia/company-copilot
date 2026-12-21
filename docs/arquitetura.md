@@ -76,7 +76,8 @@ Fonte do cliente (planilha CSV/Excel, ...)
   - relações por código (cliente, vendedor, venda, produto) convertidas em ids;
   - upsert pela chave natural: reimportar atualiza em vez de duplicar; célula vazia não apaga valor existente;
   - linha inválida é rejeitada sem derrubar o resto; o relatório lista inseridas, atualizadas e rejeitadas (linha e motivo);
-  - formato brasileiro: `49,90`, `1.234,56`, `dd/mm/aaaa`; datas no fuso do cliente (padrão America/Sao_Paulo);
+  - formato dos números decidido por coluna, olhando todos os valores: brasileiro (`1.234,56`) ou americano (`1,234.56`). Só valores ambíguos (`1.234`): assume o brasileiro e registra um aviso (em `sincronizacoes.detalhes` e no log). Indícios dos dois formatos na mesma coluna: o arquivo inteiro é rejeitado. Números nativos do Excel entram como estão;
+  - datas em `dd/mm/aaaa`, no fuso do cliente (padrão America/Sao_Paulo);
   - grava com o papel `copilot_conector` (nunca apaga).
 - Sincronização periódica (`conectores/sincronizador.py`, serviço `sincronizador` no Compose): a cada `SINC_INTERVALO_MINUTOS` (padrão 15) calcula a assinatura das planilhas da pasta montada (`SINC_PASTA_HOST`, padrão `./dados`, fora do git). Se nada mudou, só atualiza `verificada_em`; se mudou, importa e grava uma linha em `sincronizacoes` (status, inseridas, atualizadas, rejeitadas e o relatório). Erros (pasta ausente, banco fora do ar) são registrados e a próxima rodada tenta de novo.
 

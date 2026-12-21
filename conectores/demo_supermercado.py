@@ -344,7 +344,8 @@ def gerar(ate: date, meses: int = 14, cupons_por_dia: int = 60, semente: int = 1
             atual = por_dia * Decimal(str(rnd.uniform(9, 14)))  # mais do que vende até vencer
         else:
             atual = por_dia * Decimal(str(rnd.uniform(12, 35)))
-        atual = atual.quantize(Decimal("0.001") if p.unidade == "KG" else Decimal(1), ROUND_HALF_UP)
+        # duas casas: uma coluna só com valores como "7,077" é ambígua para o conector
+        atual = atual.quantize(Decimal("0.01") if p.unidade == "KG" else Decimal(1), ROUND_HALF_UP)
         validade = lote = ""
         if p.validade_dias:
             # fora os escolhidos para vencer, o lote mais antigo ainda tem pelo menos 5 dias

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import unicodedata
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
@@ -34,11 +35,94 @@ def normalizar_nome(texto: str) -> str:
     return base.strip("_")
 
 
-def para_decimal(texto: str) -> Decimal:
-    """Aceita '49,90', '1.234,56', 'R$ 10,00', '49.90' e números vindos do Excel."""
-    s = texto.strip().replace("R$", "").replace(" ", "").replace(" ", "")
-    if "," in s:
-        s = s.replace(".", "").replace(",", ".")
+class NumeroNativo(str):
+    """Texto de uma célula numérica do Excel: o valor já é exato, sem milhar nem vírgula decimal."""
+
+
+class FormatosConflitantes(ValueError):
+    """A coluna mistura '1.234,00' e '1,234.56'. linha: a primeira que contradiz as anteriores."""
+
+    def __init__(self, mensagem: str, linha: int):
+        super().__init__(mensagem)
+        self.linha = linha
+
+
+BR, US = "BR", "US"
+AMBIGUO = "ambiguo"
+_SEPARADORES = {BR: (".", ","), US: (",", ".")}  # formato -> (milhar, decimal)
+_INTEIRO = re.compile(r"[+-]?\d+")
+_AMBIGUO = re.compile(r"[+-]?[1-9]\d{0,2}[.,]\d{3}")  # 1.234: milhar ou três casas decimais?
+
+
+def _numero_valido(formato: str) -> re.Pattern:
+    milhar, decimal = map(re.escape, _SEPARADORES[formato])
+    inteiro = rf"([1-9]\d{{0,2}}({milhar}\d{{3}})+|\d+)"
+    return re.compile(rf"[+-]?({inteiro}({decimal}\d*)?|{decimal}\d+)([eE][+-]?\d+)?")
+
+
+_VALIDO = {formato: _numero_valido(formato) for formato in _SEPARADORES}
+
+
+def _limpar_numero(texto: str) -> str:
+    return "".join(texto.replace("R$", "").split())  # split() também tira o espaço não separável
+
+
+def _indicio(texto: str) -> str | None:
+    """BR, US ou AMBIGUO; None quando o valor não diz nada sobre o formato (inteiro ou inválido)."""
+    if isinstance(texto, NumeroNativo):
+        return None
+    s = _limpar_numero(texto)
+    if _INTEIRO.fullmatch(s):
+        return None
+    if _AMBIGUO.fullmatch(s):
+        return AMBIGUO
+    # Fora os ambíguos, um número com separador só é válido em um dos formatos.
+    formatos = [f for f, valido in _VALIDO.items() if valido.fullmatch(s)]
+    return formatos[0] if len(formatos) == 1 else None
+
+
+def detectar_formato(coluna: str, valores: list[str], primeira_linha: int = 2) -> tuple[str, str | None]:
+    """Decide se a coluna usa o formato brasileiro (1.234,56) ou o americano (1,234.56).
+
+    Devolve (formato, aviso). O aviso existe quando só há valores ambíguos, como '1.234': assume o
+    brasileiro. Levanta FormatosConflitantes se houver indícios dos dois formatos.
+    """
+    achados: dict[str, tuple[int, str]] = {}  # indício -> primeira (linha, texto)
+    for linha, texto in enumerate(valores, start=primeira_linha):
+        if indicio := _indicio(texto):
+            achados.setdefault(indicio, (linha, texto))
+    if BR in achados and US in achados:
+        (linha1, texto1), (linha2, texto2) = sorted((achados[BR], achados[US]))
+        raise FormatosConflitantes(
+            f"coluna {coluna!r}: formatos numéricos conflitantes ({texto1!r} na linha {linha1} e "
+            f"{texto2!r} na linha {linha2}); use um formato só. Nenhuma linha do arquivo foi importada",
+            linha2,
+        )
+    if US in achados:
+        return US, None
+    if AMBIGUO in achados and BR not in achados:
+        linha, texto = achados[AMBIGUO]
+        lido = f"{para_decimal(texto, BR):f}".replace(".", ",")
+        return BR, (f"coluna {coluna!r}: não dá para saber se o separador é de milhar ou decimal; assumi o "
+                    f"formato brasileiro ({texto!r} lido como {lido}, linha {linha})")
+    return BR, None
+
+
+def para_decimal(texto: str, formato: str | None = None) -> Decimal:
+    """Aceita '49,90', '1.234,56', 'R$ 10,00', '49.90' e números vindos do Excel.
+
+    formato: BR ou US, decidido pela coluna inteira (detectar_formato). Sem ele, vale o indício do
+    próprio valor; na dúvida ('1.234'), o brasileiro.
+    """
+    if isinstance(texto, NumeroNativo):
+        s = str(texto)
+    else:
+        s = _limpar_numero(texto)
+        formato = formato or (US if _indicio(texto) == US else BR)
+        if not _VALIDO[formato].fullmatch(s):
+            raise ValueError(f"número inválido: {texto!r}")
+        milhar, decimal = _SEPARADORES[formato]
+        s = s.replace(milhar, "").replace(decimal, ".")
     try:
         valor = Decimal(s)
     except InvalidOperation:

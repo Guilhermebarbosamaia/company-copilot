@@ -19,6 +19,7 @@ class ResultadoArquivo:
     inseridas: int = 0
     atualizadas: int = 0
     rejeicoes: list[Rejeicao] = field(default_factory=list)
+    avisos: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -42,7 +43,8 @@ class Relatorio:
         return next(a for a in self.arquivos if a.entidade == entidade)
 
     def texto(self) -> str:
-        linhas = []
+        # Avisos primeiro: o relatório é cortado ao ser gravado em sincronizacoes.
+        linhas = [f"aviso: {aviso}" for aviso in self.avisos]
         for a in self.arquivos:
             linhas.append(
                 f"{a.arquivo} ({a.entidade}): {a.inseridas} inseridas, "
@@ -50,8 +52,6 @@ class Relatorio:
             )
             for r in a.rejeicoes:
                 linhas.append(f"  linha {r.linha}: {r.motivo}")
-        for aviso in self.avisos:
-            linhas.append(f"aviso: {aviso}")
         linhas.append(
             f"Total: {self.inseridas} inseridas, {self.atualizadas} atualizadas, "
             f"{len(self.rejeicoes)} rejeitadas"

@@ -13,7 +13,7 @@ import psycopg
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
-from conectores.planilha.conversao import normalizar_nome
+from conectores.planilha.conversao import FormatosConflitantes, detectar_formato, normalizar_nome, para_decimal
 from conectores.planilha.leitura import EXTENSOES, ler
 from conectores.planilha.modelo import ARQUIVOS_PADRAO, ENTIDADES, Entidade
 from conectores.planilha.relatorio import Rejeicao, Relatorio, ResultadoArquivo
@@ -95,6 +95,7 @@ def importar(
             resultado = _importar_arquivo(conn, arquivo, nome, entidade, mapeamento.colunas[nome])
             conn.commit()
             relatorio.arquivos.append(resultado)
+            relatorio.avisos.extend(f"{arquivo.name}: {aviso}" for aviso in resultado.avisos)
     return relatorio
 
 
@@ -114,13 +115,28 @@ def _importar_arquivo(conn, arquivo: Path, nome: str, entidade: Entidade, mapa: 
         )
         return resultado
 
+    # O formato dos números é decidido pela coluna inteira, antes de gravar qualquer linha.
+    formatos: dict[str, str] = {}
+    for coluna, campo in colunas.items():
+        if campo is None or entidade.campos[campo] is not para_decimal:
+            continue
+        try:
+            formatos[coluna], aviso = detectar_formato(coluna, df[coluna].tolist())
+        except FormatosConflitantes as e:
+            resultado.rejeicoes.append(Rejeicao(arquivo.name, e.linha, str(e)))
+            continue
+        if aviso:
+            resultado.avisos.append(aviso)
+    if resultado.rejeicoes:
+        return resultado
+
     ids: dict[tuple[str, str], int] = {}
     for indice, linha in enumerate(df.to_dict("records")):
         numero_linha = indice + 2  # linha 1 é o cabeçalho
         if not any(linha.values()):
             continue
         try:
-            valores = _converter(linha, colunas, entidade, conn, ids)
+            valores = _converter(linha, colunas, formatos, entidade, conn, ids)
             inserida = _gravar(conn, entidade, valores)
         except ValueError as e:
             resultado.rejeicoes.append(Rejeicao(arquivo.name, numero_linha, str(e)))
@@ -136,7 +152,7 @@ def _importar_arquivo(conn, arquivo: Path, nome: str, entidade: Entidade, mapa: 
     return resultado
 
 
-def _converter(linha: dict, colunas: dict, entidade: Entidade, conn, ids: dict) -> dict:
+def _converter(linha: dict, colunas: dict, formatos: dict, entidade: Entidade, conn, ids: dict) -> dict:
     """Converte uma linha da planilha em {coluna_do_banco: valor}. Erros viram ValueError."""
     valores: dict[str, object] = {}
     extras: dict[str, str] = {}
@@ -149,7 +165,10 @@ def _converter(linha: dict, colunas: dict, entidade: Entidade, conn, ids: dict) 
         if texto == "":
             continue
         try:
-            valores[campo] = entidade.campos[campo](texto)
+            if coluna in formatos:
+                valores[campo] = para_decimal(texto, formatos[coluna])
+            else:
+                valores[campo] = entidade.campos[campo](texto)
         except ValueError as e:
             raise ValueError(f"{campo}: {e}") from None
 
