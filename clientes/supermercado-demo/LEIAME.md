@@ -27,16 +27,22 @@ Num banco próprio (`supermercado_demo`), sem misturar com outra demonstração:
 make demo-supermercado
 ```
 
-Isso gera as planilhas e cria, migra e importa o banco. Para o painel e o agente usarem esse banco,
-no `.env`:
+Isso gera as planilhas e cria, migra e importa o banco. Para o painel, o agente e o sincronizador
+usarem esse banco, no `.env`:
 
 ```
 DB_DATABASE=supermercado_demo
 AGENTE_PROMPT_CLIENTE=clientes/supermercado-demo/prompt.md
+SINC_PASTA_HOST=./clientes/supermercado-demo/dados
 ```
 
-e `docker compose up -d` (recria o painel e o agente com as variáveis novas). Para voltar à loja de
-roupas, desfaça as duas linhas.
+e `docker compose up -d` (recria os serviços com as variáveis novas). Para voltar à loja de roupas,
+desfaça as três linhas.
+
+**Não pule `SINC_PASTA_HOST`:** o sincronizador grava no banco de `DB_DATABASE` o que estiver na pasta dele.
+Sem essa linha, ele lê `./dados` e importa as planilhas da loja de roupas (`make demo-planilhas`) para dentro
+do banco do supermercado. A pasta `clientes/supermercado-demo/dados/` pode ficar vazia (o git a ignora):
+quem importa o supermercado é o `make demo-supermercado`.
 
 Opções: `make demo-supermercado DEMO_ARGS="--ate 2026-12-17 --meses 14 --cupons-por-dia 60 --semente 11"`.
 A importação de ~150 mil itens leva alguns minutos.
